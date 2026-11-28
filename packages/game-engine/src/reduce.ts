@@ -127,6 +127,9 @@ function answer(state: GameState, command: AnswerCommand): ReduceResult {
   const { current } = state;
   const player = state.players.find(({ playerId }) => playerId === command.playerId);
   if (!player) return rejected("kicked");
+  // Une réponse renvoyée après une coupure a pu être enregistrée juste avant la clôture de la question.
+  const recorded = current.phase === "reveal" && current.answers.some(({ playerId }) => playerId === command.playerId);
+  if (recorded && questionAt(state, current.index).id === command.questionId) return rejected("already_answered");
   if (current.phase !== "question") return rejected("too_late");
   const question = questionAt(state, current.index);
   if (question.id !== command.questionId || command.at > deadlineOf(question, current.startedAt) + GRACE_MS) {

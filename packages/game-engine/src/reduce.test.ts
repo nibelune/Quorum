@@ -121,6 +121,7 @@ describe("answer", () => {
     { error: "too_late", label: "une réponse après la tolérance", before: question, command: answer(alice, 1, deadline + GRACE_MS + 1) },
     { error: "too_late", label: "une réponse à une autre question", before: question, command: answer(alice, 1, T0, flatEarth.id) },
     { error: "too_late", label: "une réponse après la clôture", before: [...question, next("question")], command: answer(alice, 1) },
+    { error: "already_answered", label: "une réponse renvoyée après la clôture, déjà enregistrée", before: reveal, command: answer(alice, 1) },
     { error: "invalid_message", label: "un choix absent de la question", before: question, command: answer(alice, 3) },
     { error: "kicked", label: "la réponse d'un joueur exclu", before: [...question, kick(alice)], command: answer(alice, 1) },
   ])("refuse $label ($error)", ({ error, before, command }) => {
@@ -189,8 +190,8 @@ describe("next", () => {
       type: "leaderboard",
       seq: 5,
       top: [
-        { name: "Alice", score: 1000 },
-        { name: "Bob", score: 0 },
+        { name: "Alice", score: 1000, rank: 1 },
+        { name: "Bob", score: 0, rank: 2 },
       ],
       ranks: { [soloTeam(alice)]: { rank: 1, score: 1000 }, [soloTeam(bob)]: { rank: 2, score: 0 } },
     });

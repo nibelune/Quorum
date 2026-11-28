@@ -30,6 +30,8 @@ export const ClientMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("order"), questionId: QuestionId, order: Order }),
   // Réponse à un nuage de mots.
   z.object({ type: z.literal("word"), questionId: QuestionId, text: Word }),
+  // Le joueur quitte la partie : il en est retiré comme s'il était exclu, et son successeur répond pour son équipe.
+  z.object({ type: z.literal("leave") }),
   z.object({ type: z.literal("start") }),
   // L'étape que l'animateur fait avancer : un `next` en retard (double-clic) ne fait pas sauter la suivante.
   z.object({ type: z.literal("next"), from: Step }),

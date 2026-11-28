@@ -7,6 +7,11 @@ const CLOCK_SAMPLES = 5;
 // on ne recharge la page qu'une fois par minute, pour ne pas boucler.
 const RELOAD_KEY = "quorum:reloaded-at";
 const RELOAD_INTERVAL_MS = 60_000;
+// Une connexion qui a tenu remet le délai de reconnexion à zéro. Une connexion refusée aussitôt (protocole d'une autre
+// version, jeton expiré) l'allonge : les clients ne bouclent pas pendant un déploiement.
+const STABLE_CONNECTION_MS = 5000;
+
+const phaseOf = (view: View | null) => (view && "stage" in view ? view.stage.phase : null);
 
 interface Options {
   token?: string | undefined;
@@ -58,10 +63,11 @@ export class GameConnection {
 
   #connect(): WebSocket {
     const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+    let openedAt: number | null = null;
     socket.addEventListener("open", () => {
       const first = this.status === "connecting";
       this.status = "open";
-      this.#attempt = 0;
+      openedAt = Date.now();
       this.send({ type: "hello", protocolVersion: PROTOCOL_VERSION, token: this.#token, lastSeq: this.view ? this.#seq : undefined });
       if (this.#pendingAnswer) socket.send(this.#pendingAnswer);
       this.#clockSamples = [];
@@ -79,6 +85,7 @@ export class GameConnection {
         return;
       }
       this.status = "reconnecting";
+      if (openedAt !== null && Date.now() - openedAt > STABLE_CONNECTION_MS) this.#attempt = 0;
       const delay = Math.min(5000, 250 * 2 ** this.#attempt++) * (0.5 + Math.random() / 2);
       setTimeout(() => {
         if (!this.#stopped) this.#socket = this.#connect();
@@ -103,7 +110,10 @@ export class GameConnection {
     if (message.type === "snapshot") this.#options.onSnapshot?.(this, message.view);
     if (message.type === "answer_received" || message.type === "question_ended") this.#pendingAnswer = null;
     if (message.type === "error") this.#fail(message.code);
+    const phase = phaseOf(this.view);
     ({ view: this.view, seq: this.#seq } = reduceView({ view: this.view, seq: this.#seq }, message));
+    // Une erreur concerne l'étape où elle est survenue.
+    if (phaseOf(this.view) !== phase) this.error = null;
   }
 
   #ping(): void {
@@ -124,11 +134,19 @@ export class GameConnection {
       return;
     }
     const { refreshToken } = this.#options;
+    // La fermeture relance la connexion avec le nouveau jeton. Si l'API ne répond pas (redéploiement), la connexion
+    // suivante sera refusée à son tour et redemandera un jeton, avec un délai qui s'allonge.
     if (code === "invalid_token" && refreshToken) {
-      void refreshToken().then((token) => {
-        this.#token = token;
-        this.#socket.close();
-      });
+      void refreshToken()
+        .then(
+          (token) => {
+            this.#token = token;
+          },
+          () => undefined,
+        )
+        .finally(() => {
+          this.#socket.close();
+        });
       return;
     }
     if (code === "kicked") this.status = "kicked";

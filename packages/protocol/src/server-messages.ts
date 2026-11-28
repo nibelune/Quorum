@@ -24,7 +24,8 @@ export const Team = z.object({ teamId: TeamId, name: TeamName });
 export type Team = z.infer<typeof Team>;
 const Player = z.object({ playerId: PlayerId, nickname: Nickname, team: Team });
 // Classements et scores portent sur les équipes : en solo, chaque joueur forme une équipe d'un membre, à son nom.
-export const Standing = z.object({ name: TeamName, score: Score });
+// Deux équipes à égalité partagent le même rang.
+export const Standing = z.object({ name: TeamName, score: Score, rank: z.int().positive() });
 export type Standing = z.infer<typeof Standing>;
 
 export const ShownQuestion = z.object({

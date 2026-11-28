@@ -11,14 +11,19 @@
 
   // Le jeton survit au rechargement de la page : le joueur reprend la partie là où il en était.
   const TOKEN_KEY = "quorum:token";
+  // Le PIN de cette partie : un lien vers une autre (QR code, ?pin=) remplace la session enregistrée.
+  const PIN_KEY = "quorum:pin";
 
-  let pin = $state(page.url.searchParams.get("pin") ?? "");
+  const linkedPin = page.url.searchParams.get("pin");
+  let pin = $state(linkedPin ?? "");
   let nickname = $state("");
   let teamName = $state("");
   let game: GameConnection | null = $state(null);
+  let leaving = $state(false);
 
+  if (linkedPin !== null && linkedPin !== sessionStorage.getItem(PIN_KEY)) forgetSession();
   const savedToken = sessionStorage.getItem(TOKEN_KEY);
-  if (savedToken) game = new GameConnection({ token: savedToken, onError: forgetSession });
+  if (savedToken) game = new GameConnection({ token: savedToken, onError: forgetSessionAfter });
   onDestroy(() => game?.close());
 
   const view = $derived(game?.view?.role === "player" ? game.view : null);
@@ -29,7 +34,7 @@
 
   // Une partie terminée n'a plus rien à reprendre : au prochain chargement, le joueur retrouve le formulaire.
   $effect(() => {
-    if (view?.stage.phase === "ended") sessionStorage.removeItem(TOKEN_KEY);
+    if (view?.stage.phase === "ended") forgetSession();
   });
 
   function leave() {
@@ -38,8 +43,21 @@
     pin = "";
   }
 
-  function forgetSession(code: ErrorCode) {
-    if (code === "invalid_token" || code === "game_not_found" || code === "kicked") sessionStorage.removeItem(TOKEN_KEY);
+  // Le joueur est retiré de la partie : en équipes, son successeur répond à sa place.
+  function quit() {
+    game?.send({ type: "leave" });
+    forgetSession();
+    leave();
+    leaving = false;
+  }
+
+  function forgetSession() {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(PIN_KEY);
+  }
+
+  function forgetSessionAfter(code: ErrorCode) {
+    if (code === "invalid_token" || code === "game_not_found" || code === "kicked") forgetSession();
   }
 
   function lookup(event: SubmitEvent) {
@@ -49,14 +67,15 @@
       onOpen: (connection) => {
         connection.send({ type: "lookup", pin });
       },
-      // En solo, il n'y a pas d'équipe à choisir : le joueur rejoint aussitôt.
+      // En solo, il n'y a pas d'équipe à choisir : le joueur rejoint aussitôt. Refusé (pseudo pris), il retrouve le formulaire.
       onSnapshot: (connection, view) => {
-        if (view.role === "visitor" && view.mode === "solo") connection.send({ type: "join", nickname });
+        if (view.role === "visitor" && view.mode === "solo" && !connection.error) connection.send({ type: "join", nickname });
       },
       onWelcome: (token) => {
         sessionStorage.setItem(TOKEN_KEY, token);
+        sessionStorage.setItem(PIN_KEY, pin);
       },
-      onError: forgetSession,
+      onError: forgetSessionAfter,
     });
   }
 
@@ -232,6 +251,25 @@
     {/if}
 
     {#if game?.error}<p class="error" role="alert">{errorMessage(game.error)}</p>{/if}
+    {#if stage.phase !== "ended"}
+      <p class="quit">
+        {#if leaving}
+          Quitter la partie ?
+          <button onclick={quit}>Quitter</button>
+          <button
+            onclick={() => {
+              leaving = false;
+            }}>Rester</button
+          >
+        {:else}
+          <button
+            onclick={() => {
+              leaving = true;
+            }}>Quitter la partie</button
+          >
+        {/if}
+      </p>
+    {/if}
   {:else if game?.status === "closed"}
     <p class="screen">Connexion perdue. <button
         onclick={() => {
@@ -282,6 +320,19 @@
 </main>
 
 <style>
+  .quit {
+    margin: auto 0 0;
+    text-align: center;
+    opacity: 0.75;
+  }
+
+  .quit button {
+    border-color: transparent;
+    background: transparent;
+    color: inherit;
+    text-decoration: underline;
+  }
+
   main {
     display: flex;
     flex-direction: column;

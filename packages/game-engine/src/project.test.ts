@@ -62,7 +62,7 @@ describe("project", () => {
 
   test.each<GameEvent>([
     { type: "question_started", seq: 3, questionId: capital.id, kind: "choice", text: capital.text, choices: capital.choices, deadline: T0 },
-    { type: "game_ended", seq: 9, podium: [{ name: "Alice", score: 1000 }] },
+    { type: "game_ended", seq: 9, podium: [{ name: "Alice", score: 1000, rank: 1 }] },
   ])("$type va tel quel à l'animateur et aux joueurs", (event) => {
     expect(project(event, toHost)).toBe(event);
     expect(project(event, toPlayer(alice))).toBe(event);
@@ -85,7 +85,7 @@ describe("project", () => {
   });
 
   test("leaderboard ne donne à chaque joueur que le rang de son équipe", () => {
-    const top = [{ name: "Rouges", score: 1000 }];
+    const top = [{ name: "Rouges", score: 1000, rank: 1 }];
     const event: GameEvent = { type: "leaderboard", seq: 5, top, ranks: { [red]: { rank: 1, score: 1000 } } };
     expect(project(event, toHost)).toStrictEqual({ type: "leaderboard", seq: 5, top });
     expect(project(event, toPlayer(bob, red))).toStrictEqual({ type: "leaderboard", seq: 5, top, you: { rank: 1, score: 1000 } });

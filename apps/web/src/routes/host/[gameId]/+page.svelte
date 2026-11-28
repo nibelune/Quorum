@@ -12,28 +12,33 @@
   import { type ClientMessage, HostToken, type PlayerId } from "@quorum/protocol";
   import { toString as qrSvg } from "qrcode";
   import { onDestroy } from "svelte";
+  import { z } from "zod";
 
   const gameId = page.params.gameId ?? "";
   let game = $state<GameConnection | null>(null);
   let failed = $state(false);
+  // L'animateur a pu quitter la page avant la réponse de l'API : aucune connexion n'est alors ouverte.
+  let destroyed = false;
 
   const fetchToken = async () => (await api(HostToken, `/games/${gameId}/host-token`, { method: "POST" })).token;
   fetchToken()
     .then((token) => {
-      game = new GameConnection({ token, refreshToken: fetchToken });
+      if (!destroyed) game = new GameConnection({ token, refreshToken: fetchToken });
     })
     .catch(() => {
       failed = true;
     });
-  onDestroy(() => game?.close());
+  onDestroy(() => {
+    destroyed = true;
+    game?.close();
+  });
 
   const view = $derived(game?.view?.role === "host" ? game.view : null);
   // Dérivé du seul PIN : le QR code n'est pas régénéré à chaque arrivée de joueur.
   const pin = $derived(view?.pin);
-  // Les types de `$env/dynamic/public` sont générés d'après l'environnement présent : PUBLIC_ORIGIN y est déclarée
-  // ou non selon que le serveur de dev (dans Docker) ou l'outillage (sur l'hôte) les a produits en dernier.
-  const publicEnv: Record<string, string | undefined> = env;
-  const joinUrl = $derived(pin ? new URL(`/play?pin=${pin}`, publicEnv["PUBLIC_ORIGIN"] ?? location.origin) : null);
+  // L'URL encodée dans le QR code (voir CLAUDE.md), validée comme toute donnée externe.
+  const { PUBLIC_ORIGIN } = z.object({ PUBLIC_ORIGIN: z.url().optional() }).parse(env);
+  const joinUrl = $derived(pin ? new URL(`/play?pin=${pin}`, PUBLIC_ORIGIN ?? location.origin) : null);
   const qrCode = $derived(joinUrl ? qrSvg(joinUrl.href, { type: "svg", margin: 1 }) : null);
 
   function send(message: ClientMessage) {

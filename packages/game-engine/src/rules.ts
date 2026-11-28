@@ -113,7 +113,7 @@ function standings(teams: Team[], size: number): Standing[] {
   return teams
     .toSorted((a, b) => b.score - a.score)
     .slice(0, size)
-    .map(({ name, score }) => ({ name, score }));
+    .map((team) => ({ name: team.name, score: team.score, rank: rankOf(teams, team) }));
 }
 
 export function top(teams: Team[]): Standing[] {

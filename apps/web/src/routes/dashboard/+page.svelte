@@ -29,7 +29,10 @@
     link.href = URL.createObjectURL(new Blob([JSON.stringify(quiz, null, 2)], { type: "application/json" }));
     link.download = `${quiz.title}.json`;
     link.click();
-    URL.revokeObjectURL(link.href);
+    // Safari lit le fichier après le clic : l'URL doit vivre jusque-là.
+    setTimeout(() => {
+      URL.revokeObjectURL(link.href);
+    }, 60_000);
   }
 
   // Le fichier est validé comme une création de quiz : le format d'export est le corps de `POST /api/quizzes`.

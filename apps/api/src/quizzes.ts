@@ -12,7 +12,7 @@ const columns = { id: quizzes.id, title: quizzes.title, questions: quizzes.quest
 
 export function quizRoutes(app: FastifyInstance, { db }: Deps): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
-  const ownQuiz = (id: string, userId: string) => and(eq(quizzes.id, id), eq(quizzes.ownerId, userId));
+  const ownQuiz = (id: QuizId, userId: string) => and(eq(quizzes.id, id), eq(quizzes.ownerId, userId));
 
   api.get("/api/quizzes", { schema: { response: { 200: z.array(QuizSummary) } } }, async (request) => {
     const rows = await db
@@ -34,7 +34,7 @@ export function quizRoutes(app: FastifyInstance, { db }: Deps): void {
   });
 
   api.post("/api/quizzes", { schema: { body: QuizInput, response: { 201: Quiz } } }, async (request, reply) => {
-    const quiz = { id: crypto.randomUUID(), title: request.body.title, questions: withIds(request.body.questions) };
+    const quiz = { id: QuizId.parse(crypto.randomUUID()), title: request.body.title, questions: withIds(request.body.questions) };
     await db.insert(quizzes).values({ ...quiz, ownerId: request.userId });
     return reply.code(201).send(quiz);
   });

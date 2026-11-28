@@ -171,7 +171,7 @@ describe("partie", () => {
     host.send({ type: "next", from: "reveal" });
     expect((await player.receive("leaderboard")).you).toMatchObject({ rank: 1 });
     host.send({ type: "next", from: "leaderboard" });
-    expect((await host.receive("game_ended")).podium).toEqual([{ name: "Alice", score: ended.you?.score }]);
+    expect((await host.receive("game_ended")).podium).toEqual([{ name: "Alice", score: ended.you?.score, rank: 1 }]);
 
     // Chaque fin de question est archivée, et la tâche porte l'identifiant de la partie.
     const rounds = await node.redis.lrange(keys(gameId).rounds, 0, -1);
@@ -205,6 +205,15 @@ describe("partie", () => {
     host.send({ type: "kick", playerId });
     expect(await player.receive("error")).toEqual({ type: "error", code: "kicked" });
     await player.closed;
+  });
+
+  test("un joueur qui quitte la partie en est retiré", async () => {
+    const { pin, hostToken } = await createTestGame(node.redis);
+    const host = await connectHost(node.url, hostToken);
+    const { player } = await joinAs(node.url, pin, "Alice");
+    const { playerId } = await host.receive("player_joined");
+    player.send({ type: "leave" });
+    expect(await host.receive("player_left")).toMatchObject({ playerId });
   });
 
   test("un joueur exclu ne peut pas revenir avec son jeton, même en reprenant là où il en était", async () => {
@@ -270,6 +279,20 @@ describe("mode équipes", () => {
     expect(await bob.receive("team_answer_locked")).toMatchObject({ choiceIndex: 0 });
     await carol.receive("question_started");
     expect(carol.pending().map(({ type }) => type)).not.toContain("team_answer_locked");
+  });
+});
+
+describe("visiteur refusé", () => {
+  test("reçoit la vue à jour : la partie a commencé, il ne peut plus créer d'équipe", async () => {
+    const { pin, hostToken } = await createTestGame(node.redis, "teams");
+    const host = await connectHost(node.url, hostToken);
+    await joinAs(node.url, pin, "Alice", { team: { create: "Rouges" } });
+    const { visitor } = await visit(node.url, pin);
+    host.send({ type: "start" });
+    await host.receive("question_started");
+    visitor.send({ type: "join", nickname: "Bob", team: { create: "Bleus" } });
+    expect(await visitor.receive("error")).toEqual({ type: "error", code: "wrong_phase" });
+    expect((await visitor.receive("snapshot")).view).toMatchObject({ role: "visitor", canCreateTeam: false });
   });
 });
 

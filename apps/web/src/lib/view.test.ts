@@ -125,8 +125,8 @@ describe("joueur", () => {
   });
 
   test.each<[Stage["phase"], ServerMessage]>([
-    ["leaderboard", { type: "leaderboard", seq: 2, top: [{ name: "Rouges", score: 950 }], you: { rank: 1, score: 950 } }],
-    ["ended", { type: "game_ended", seq: 2, podium: [{ name: "Rouges", score: 950 }] }],
+    ["leaderboard", { type: "leaderboard", seq: 2, top: [{ name: "Rouges", score: 950, rank: 1 }], you: { rank: 1, score: 950 } }],
+    ["ended", { type: "game_ended", seq: 2, podium: [{ name: "Rouges", score: 950, rank: 1 }] }],
   ])("passe à l'étape %s", (phase, message) => {
     expect(stageOf(reduceView(at(player), message))?.phase).toBe(phase);
   });

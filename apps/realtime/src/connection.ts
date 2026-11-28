@@ -166,6 +166,14 @@ async function handleMessage(node: Node, client: Client, data: RawData): Promise
       send(client, { type: "answer_received" });
       return;
     }
+    case "leave": {
+      if (identity?.role !== "player") {
+        fail(client, "forbidden");
+        return;
+      }
+      await addCommand(deps, identity.gameId, { type: "kick", at: now, playerId: identity.playerId });
+      return;
+    }
     case "start":
     case "next":
     case "end":
@@ -181,7 +189,8 @@ async function handleMessage(node: Node, client: Client, data: RawData): Promise
 }
 
 // Réponse du coordinateur à une commande de ce nœud : un refus, ou l'acceptation d'un `join`.
-// Un visiteur dont le `join` est refusé le reste : il peut réessayer, et la liste des équipes reste à jour.
+// Un visiteur dont le `join` est refusé le reste : il peut réessayer, avec une vue à jour (la partie a pu commencer,
+// une équipe disparaître).
 export async function handleReply(node: Node, { connId, result }: Reply): Promise<void> {
   const client = node.clients.get(connId);
   if (!client) return;
@@ -189,6 +198,7 @@ export async function handleReply(node: Node, { connId, result }: Reply): Promis
   client.joining = undefined;
   if (!result.ok) {
     fail(client, result.error);
+    if (joining && client.identity) await attach(node, client, client.identity);
     return;
   }
   if (!joining) return;

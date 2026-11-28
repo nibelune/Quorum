@@ -23,4 +23,4 @@ Une partie vit dans Redis, qui l'efface 2 h après sa dernière commande (ADR 00
 - Les statistiques se calculent en SQL sur `game_teams`, `game_players` et `game_answers`. Une réponse se réfère à la question par son identifiant, et au choix par sa position dans les questions jouées (`games.questions`).
 - Une partie jamais terminée (l'animateur ferme son écran) n'a pas de résultats : elle reste en base sans date de fin.
 - Reste un cas non couvert : le coordinateur tombe entre le commit de la fin de partie et l'ajout de la tâche, et plus personne ne se reconnecte à la partie. Ses résultats sont alors perdus.
-- Le worker est un service de plus, en dev (Compose) comme en production (Railway). Il n'expose aucun port.
+- Le worker est un service de plus, en dev (Compose) comme en production (Railway). Il n'expose aucun port, et son image est la seule sans `HEALTHCHECK` : il n'a rien à interroger, et Railway ignore celui de Docker. Un worker arrêté est redémarré ; un worker bloqué se voit à ses tâches en échec dans les logs.

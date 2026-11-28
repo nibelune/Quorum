@@ -10,9 +10,9 @@
 </script>
 
 <ol>
-  {#each standings as { name, score }, rank (name)}
+  {#each standings as { name, score, rank } (name)}
     <li class={{ highlight: name === highlight }}>
-      <span class="rank">{rank + 1}</span>
+      <span class="rank">{rank}</span>
       <span class="name">{name}</span>
       <span class="score">{score}</span>
     </li>

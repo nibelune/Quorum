@@ -44,15 +44,15 @@ test.each([
 const teams = (...scores: number[]): Team[] =>
   scores.map((score, index) => ({ teamId: red, name: `Équipe ${String(index + 1)}`, score }));
 
-test("le top garde les 10 meilleures équipes, du plus haut score au plus bas, l'arrivée départageant les égalités", () => {
+test("le top garde les 10 meilleures équipes, du plus haut score au plus bas : l'arrivée ordonne les égalités, qui partagent leur rang", () => {
   const standings = top(teams(10, 30, 20, 30, 0, 0, 0, 0, 0, 0, 0, 5));
   expect(standings).toHaveLength(10);
   expect(standings.slice(0, 5)).toEqual([
-    { name: "Équipe 2", score: 30 },
-    { name: "Équipe 4", score: 30 },
-    { name: "Équipe 3", score: 20 },
-    { name: "Équipe 1", score: 10 },
-    { name: "Équipe 12", score: 5 },
+    { name: "Équipe 2", score: 30, rank: 1 },
+    { name: "Équipe 4", score: 30, rank: 1 },
+    { name: "Équipe 3", score: 20, rank: 3 },
+    { name: "Équipe 1", score: 10, rank: 4 },
+    { name: "Équipe 12", score: 5, rank: 5 },
   ]);
 });
 

@@ -15,7 +15,13 @@ let quiz: Quiz;
 
 beforeAll(async () => {
   cookie = await signUp(app);
-  const question = { kind: "choice" as const, text: "Vrai ou faux ?", choices: ["Vrai", "Faux"], correctIndex: 0, durationSec: 10 };
+  const question = {
+    kind: "choice" as const,
+    text: "Quelle est la plus grande planète ?",
+    choices: ["Jupiter", "Saturne", "Neptune", "Mars"],
+    correctIndex: 0,
+    durationSec: 10,
+  };
   const response = await app.inject({
     method: "POST",
     url: "/api/quizzes",
@@ -47,12 +53,17 @@ test.each<GameMode>(["solo", "teams"])("crée une partie en mode %s avec un PIN 
 });
 
 test("mélange les choix de chaque question, en gardant la bonne réponse", async () => {
-  const { gameId } = CreatedGame.parse((await createGame()).json());
-  const { questions } = GameState.parse(JSON.parse((await redis.get(`game:${gameId}:state`)) ?? "null"));
-  const [question] = questions;
-  if (question?.kind !== "choice") throw new Error("QCM attendu");
-  expect(question.choices.toSorted()).toEqual(["Faux", "Vrai"]);
-  expect(question.choices[question.correctIndex]).toBe("Vrai");
+  const orders = new Set<string>();
+  for (let i = 0; i < 5; i++) {
+    const { gameId } = CreatedGame.parse((await createGame()).json());
+    const [question] = GameState.parse(JSON.parse((await redis.get(`game:${gameId}:state`)) ?? "null")).questions;
+    if (question?.kind !== "choice") throw new Error("QCM attendu");
+    expect(question.choices.toSorted()).toEqual(["Jupiter", "Mars", "Neptune", "Saturne"]);
+    expect(question.choices[question.correctIndex]).toBe("Jupiter");
+    orders.add(question.choices.join());
+  }
+  // 24 ordres possibles : cinq parties au même ordre trahiraient l'absence de mélange.
+  expect(orders.size).toBeGreaterThan(1);
 });
 
 test("refuse de lancer le quiz d'un autre animateur", async () => {
