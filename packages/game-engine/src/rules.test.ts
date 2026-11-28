@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { GRACE_MS, podium, pointsFor, rankOf, shuffleChoices, top } from "./rules.ts";
+import { GRACE_MS, normalizeWord, podium, pointsFor, rankOf, shuffleChoices, top } from "./rules.ts";
 import type { Team } from "./state.ts";
 import { alice, capital, favourite, planets, red, T0 } from "./testing.ts";
 
@@ -20,6 +20,14 @@ test.each([
   ["avec deux éléments inversés", [0, 2, 1, 3], 0],
 ])("une remise dans l'ordre rapporte tout ou rien : réponse %s", (_, positions, points) => {
   expect(pointsFor(planets, T0, { playerId: alice, teamId: red, order: positions, at: T0 })).toBe(points);
+});
+
+test.each([
+  ["Saturne", "saturne"],
+  ["  trou   NOIR ", "trou noir"],
+  ["Étoile", "étoile"],
+])("normalise le mot « %s » en « %s »", (text, normalized) => {
+  expect(normalizeWord(text)).toBe(normalized);
 });
 
 test("un sondage ne rapporte aucun point", () => {

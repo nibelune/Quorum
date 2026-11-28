@@ -30,7 +30,10 @@
   const view = $derived(game?.view?.role === "host" ? game.view : null);
   // Dérivé du seul PIN : le QR code n'est pas régénéré à chaque arrivée de joueur.
   const pin = $derived(view?.pin);
-  const joinUrl = $derived(pin ? new URL(`/play?pin=${pin}`, env["PUBLIC_ORIGIN"] ?? location.origin) : null);
+  // Les types de `$env/dynamic/public` sont générés d'après l'environnement présent : PUBLIC_ORIGIN y est déclarée
+  // ou non selon que le serveur de dev (dans Docker) ou l'outillage (sur l'hôte) les a produits en dernier.
+  const publicEnv: Record<string, string | undefined> = env;
+  const joinUrl = $derived(pin ? new URL(`/play?pin=${pin}`, publicEnv["PUBLIC_ORIGIN"] ?? location.origin) : null);
   const qrCode = $derived(joinUrl ? qrSvg(joinUrl.href, { type: "svg", margin: 1 }) : null);
 
   function send(message: ClientMessage) {
@@ -42,6 +45,9 @@
   }
 
   const teams = $derived(byTeam(view?.players ?? []));
+
+  // Un nuage de mots peut recevoir un mot déplacé : l'animateur le masque d'un clic, sur cet écran seulement (ADR 0015).
+  let hiddenWords: string[] = $state([]);
 
   const plural = (count: number, word: string) => `${String(count)} ${word}${count > 1 ? "s" : ""}`;
 
@@ -121,7 +127,8 @@
       <!-- À la révélation d'une remise dans l'ordre, les éléments prennent leur place, numérotés. -->
       {@const correctOrder = stage.phase === "reveal" ? stage.correctOrder : undefined}
       <!-- Les deux tiers du haut : l'énoncé, posé sur l'image de la question. Le tiers du bas : les réponses, en 2 × 2. -->
-      <section class="question">
+      <!-- Un nuage de mots n'a pas de choix : le nuage prend toute la place sous l'énoncé. -->
+      <section class={["question", { cloud: stage.question.kind === "wordcloud" }]}>
         <div class="stage">
           {#if stage.question.imageUrl}<img src={stage.question.imageUrl} alt="Illustration de la question" />{/if}
           <header>
@@ -148,6 +155,28 @@
             {/if}
           </footer>
         </div>
+        {#if stage.question.kind === "wordcloud"}
+          {#if stage.phase === "reveal"}
+            {@const words = (stage.words ?? []).filter(({ text }) => !hiddenWords.includes(text))}
+            {@const most = Math.max(1, ...words.map(({ count }) => count))}
+            <ul class="cloud">
+              {#each words as { text, count } (text)}
+                <li>
+                  <button
+                    style:font-size="{1.5 + (count / most) * 4.5}rem"
+                    aria-label="Masquer « {text} »"
+                    title="Masquer ce mot"
+                    onclick={() => {
+                      hiddenWords.push(text);
+                    }}>{text}</button
+                  >
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="writing">Les joueurs écrivent leur réponse…</p>
+          {/if}
+        {:else}
         <ul class="choices">
           {#each correctOrder ?? stage.question.choices.map((_, index) => index) as index, position (index)}
             <li
@@ -164,6 +193,7 @@
             </li>
           {/each}
         </ul>
+        {/if}
       </section>
     {:else if stage.phase === "leaderboard"}
       <section class="ranking">
@@ -377,6 +407,37 @@
 
   .choices li.faded {
     opacity: 0.45;
+  }
+
+  .question.cloud {
+    grid-template-rows: auto 1fr;
+  }
+
+  ul.cloud {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  ul.cloud button {
+    border: none;
+    padding: 0.2rem 0.6rem;
+    font-weight: 800;
+    background: transparent;
+    color: inherit;
+  }
+
+  .writing {
+    align-self: center;
+    margin: 0;
+    font-size: 1.5em;
+    text-align: center;
   }
 
   .votes {

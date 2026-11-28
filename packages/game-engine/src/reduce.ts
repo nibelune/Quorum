@@ -1,4 +1,4 @@
-import type { ErrorCode, TeamId } from "@quorum/protocol";
+import type { ErrorCode, Question, TeamId } from "@quorum/protocol";
 import {
   captainOf,
   correctIndexOf,
@@ -13,6 +13,8 @@ import {
   shownQuestion,
   teamRef,
   top,
+  wordsOf,
+  normalizeWord,
 } from "./rules.ts";
 import type { Command, GameEvent, GameState, Team } from "./state.ts";
 
@@ -33,6 +35,7 @@ export function reduce(state: GameState, command: Command): ReduceResult {
       return startQuestion(state, 0, command.at);
     case "answer":
     case "order":
+    case "word":
       return answer(state, command);
     case "tick": {
       if (current.phase !== "question") return withoutEvent(state);
@@ -98,7 +101,28 @@ function isTaken(names: string[], name: string): boolean {
   return names.some((existing) => existing.toLocaleLowerCase() === lowered);
 }
 
-function answer(state: GameState, command: Extract<Command, { type: "answer" | "order" }>): ReduceResult {
+type AnswerCommand = Extract<Command, { type: "answer" | "order" | "word" }>;
+
+// La réponse d'un joueur, si elle convient à la question : un choix pour un QCM ou un sondage, l'ordre de tous les éléments
+// pour une remise dans l'ordre, un mot pour un nuage de mots.
+function given(question: Question, command: AnswerCommand) {
+  switch (command.type) {
+    case "answer":
+      return (question.kind === "choice" || question.kind === "poll") && command.choiceIndex < question.choices.length
+        ? { choiceIndex: command.choiceIndex }
+        : null;
+    case "order":
+      return question.kind === "order" &&
+        command.order.length === question.choices.length &&
+        new Set(command.order).size === command.order.length
+        ? { order: command.order }
+        : null;
+    case "word":
+      return question.kind === "wordcloud" ? { text: normalizeWord(command.text) } : null;
+  }
+}
+
+function answer(state: GameState, command: AnswerCommand): ReduceResult {
   const { current } = state;
   const player = state.players.find(({ playerId }) => playerId === command.playerId);
   if (!player) return rejected("kicked");
@@ -107,23 +131,18 @@ function answer(state: GameState, command: Extract<Command, { type: "answer" | "
   if (question.id !== command.questionId || command.at > deadlineOf(question, current.startedAt) + GRACE_MS) {
     return rejected("too_late");
   }
-  // Une remise dans l'ordre attend un ordre de tous ses éléments, les autres questions un choix.
-  const valid =
-    command.type === "order"
-      ? question.kind === "order" && command.order.length === question.choices.length && new Set(command.order).size === command.order.length
-      : question.kind !== "order" && command.choiceIndex < question.choices.length;
-  if (!valid) return rejected("invalid_message");
+  const answerGiven = given(question, command);
+  if (!answerGiven) return rejected("invalid_message");
   const { playerId, teamId } = player;
   if (captainOf(state, teamId)?.playerId !== playerId) return rejected("not_captain");
   if (current.answers.some((answer) => answer.teamId === teamId)) return rejected("already_answered");
 
-  const given = command.type === "order" ? { order: command.order } : { choiceIndex: command.choiceIndex };
-  const round = { ...current, answers: [...current.answers, { playerId, teamId, ...given, at: command.at }] };
+  const round = { ...current, answers: [...current.answers, { playerId, teamId, ...answerGiven, at: command.at }] };
   const answered = { ...state, current: round };
   if (round.answers.length === state.teams.length) return endQuestion(answered, round);
   // Les coéquipiers voient aussitôt le choix de leur capitaine. Une équipe d'un membre, comme en solo, n'a personne à prévenir.
   const hasTeammates = state.players.filter((member) => member.teamId === teamId).length > 1;
-  return hasTeammates ? emit(answered, { type: "team_answer_locked", teamId, ...given }) : withoutEvent(answered);
+  return hasTeammates ? emit(answered, { type: "team_answer_locked", teamId, ...answerGiven }) : withoutEvent(answered);
 }
 
 function kick(state: GameState, command: Extract<Command, { type: "kick" }>): ReduceResult {
@@ -190,6 +209,7 @@ function endQuestion(state: GameState, round: QuestionRound): ReduceResult {
     const given = answer && {
       choiceIndex: answer.choiceIndex,
       order: answer.order,
+      text: answer.text,
       responseMs: Math.max(answer.at - round.startedAt, 0),
     };
     return { team: { ...team, score: team.score + points }, points, given };
@@ -205,6 +225,7 @@ function endQuestion(state: GameState, round: QuestionRound): ReduceResult {
       questionId: question.id,
       correctIndex: correctIndexOf(question),
       correctOrder: correctOrderOf(question),
+      words: wordsOf(question, round.answers),
       distribution: distribution(question, round.answers),
       results: Object.fromEntries(scored.map(({ team, points, given }) => [team.teamId, { points, score: team.score, ...given }])),
     },

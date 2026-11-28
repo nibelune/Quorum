@@ -12,6 +12,8 @@ import {
   QuestionId,
   QuizId,
   TeamName,
+  Word,
+  WordCloudQuestion,
 } from "./domain.ts";
 
 const Title = z.string().trim().min(1).max(120);
@@ -27,6 +29,7 @@ export const QuizInput = z.object({
         MultipleChoiceQuestion.safeExtend(draftId),
         PollQuestion.safeExtend(draftId),
         OrderQuestion.safeExtend(draftId),
+        WordCloudQuestion.safeExtend(draftId),
       ]),
     )
     .min(1)
@@ -58,7 +61,15 @@ const Count = z.int().nonnegative();
 const AverageMs = Count.nullable();
 
 // Les questions telles qu'elles ont été jouées : `distribution` compte les réponses de chaque choix, dans leur ordre.
-const stats = { id: QuestionId, answerCount: Count, correctCount: Count, distribution: z.array(Count), averageResponseMs: AverageMs };
+// `words` donne les mots les plus fréquents d'un nuage de mots.
+const stats = {
+  id: QuestionId,
+  answerCount: Count,
+  correctCount: Count,
+  distribution: z.array(Count),
+  words: z.array(z.object({ text: Word, count: Count })),
+  averageResponseMs: AverageMs,
+};
 
 // Une partie terminée, dans la liste de l'animateur.
 export const GameSummary = z.object({ id: GameId, title: Title, mode: GameMode, endedAt: z.iso.datetime(), playerCount: Count });
@@ -70,7 +81,12 @@ export const GameResults = z.object({
   mode: GameMode,
   endedAt: z.iso.datetime(),
   questions: z.array(
-    z.discriminatedUnion("kind", [MultipleChoiceQuestion.safeExtend(stats), PollQuestion.safeExtend(stats), OrderQuestion.safeExtend(stats)]),
+    z.discriminatedUnion("kind", [
+      MultipleChoiceQuestion.safeExtend(stats),
+      PollQuestion.safeExtend(stats),
+      OrderQuestion.safeExtend(stats),
+      WordCloudQuestion.safeExtend(stats),
+    ]),
   ),
   // De la première à la dernière. En solo, chaque joueur forme une équipe d'un membre, à son nom.
   teams: z.array(

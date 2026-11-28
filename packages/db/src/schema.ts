@@ -81,8 +81,10 @@ export const gameAnswers = pgTable(
       .references(() => games.id, { onDelete: "cascade" }),
     questionId: uuid().notNull(),
     teamId: uuid().notNull(),
-    // Absent pour une remise dans l'ordre : ses points disent si l'ordre était juste.
+    // Absent pour une remise dans l'ordre (ses points disent si l'ordre était juste) et pour un nuage de mots.
     choiceIndex: integer(),
+    // Le mot d'un nuage de mots, normalisé.
+    text: text(),
     responseMs: integer().notNull(),
     points: integer().notNull(),
   },

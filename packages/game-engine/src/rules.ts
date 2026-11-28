@@ -2,6 +2,7 @@ import type { Question, ShownQuestion, Standing, TeamId } from "@quorum/protocol
 import type { Answer, GameState, Player, Team } from "./state.ts";
 
 export const GRACE_MS = 250;
+const MAX_WORDS = 50;
 const TOP_SIZE = 10;
 const PODIUM_SIZE = 5;
 
@@ -13,6 +14,8 @@ export function questionAt(state: GameState, index: number): Question {
 
 // L'aléa est fourni par l'appelant, comme l'heure : le moteur reste déterministe. `() => 0` garde l'ordre d'origine.
 export function shuffleChoices(question: Question, random: () => number): Question {
+  // Un nuage de mots n'a pas de choix : on y répond librement.
+  if (question.kind === "wordcloud") return question;
   const remaining = question.choices.map((text, index) => ({ text, index }));
   const shuffled: typeof remaining = [];
   while (remaining.length > 0) shuffled.push(...remaining.splice(Math.floor(random() * remaining.length), 1));
@@ -44,8 +47,9 @@ function isCorrect(question: Question, answer: Answer): boolean {
     // Tout ou rien : chaque élément doit être à sa place (ADR 0015).
     case "order":
       return answer.order?.join() === question.correctOrder.join();
-    // Un sondage ne rapporte aucun point.
+    // Un sondage et un nuage de mots ne rapportent aucun point.
     case "poll":
+    case "wordcloud":
       return false;
   }
 }
@@ -59,7 +63,7 @@ export function shownQuestion(question: Question, startedAt: number): ShownQuest
     questionId: question.id,
     kind: question.kind,
     text: question.text,
-    choices: question.choices,
+    choices: question.kind === "wordcloud" ? [] : question.choices,
     ...(question.imageUrl !== undefined && { imageUrl: question.imageUrl }),
     deadline: deadlineOf(question, startedAt),
   };
@@ -74,7 +78,24 @@ export function pointsFor(question: Question, startedAt: number, answer: Answer 
 }
 
 export function distribution(question: Question, answers: Answer[]): number[] {
+  if (question.kind === "wordcloud") return [];
   return question.choices.map((_, index) => answers.filter((answer) => answer.choiceIndex === index).length);
+}
+
+// Deux joueurs qui écrivent « Saturne » et « saturne  » donnent le même mot.
+export function normalizeWord(text: string): string {
+  return text.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
+}
+
+// Les mots les plus donnés d'un nuage de mots, du plus fréquent au moins fréquent ; à égalité, le premier donné d'abord.
+export function wordsOf(question: Question, answers: Answer[]): { text: string; count: number }[] | undefined {
+  if (question.kind !== "wordcloud") return undefined;
+  const counts = new Map<string, number>();
+  for (const { text } of answers) if (text !== undefined) counts.set(text, (counts.get(text) ?? 0) + 1);
+  return [...counts]
+    .map(([text, count]) => ({ text, count }))
+    .toSorted((a, b) => b.count - a.count)
+    .slice(0, MAX_WORDS);
 }
 
 // Une équipe telle qu'elle est annoncée, sans son score.

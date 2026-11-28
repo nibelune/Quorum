@@ -55,7 +55,7 @@
             <th scope="row">{team.name}</th>
             {#if teams}<td>{team.members.join(", ")}</td>{/if}
             <td>{team.score}</td>
-            <td>{team.correctCount} / {game.questions.filter(({ kind }) => kind !== "poll").length}</td>
+            <td>{team.correctCount} / {game.questions.filter(({ kind }) => kind === "choice" || kind === "order").length}</td>
             <td>{seconds(team.averageResponseMs)}</td>
           </tr>
         {/each}
@@ -71,14 +71,20 @@
       <article>
         <h3>{number + 1}. {question.text}</h3>
         <p class="meta">
-          {#if question.kind === "poll"}
-            Sondage : {answerCount} réponse{answerCount > 1 ? "s" : ""}
+          {#if question.kind === "poll" || question.kind === "wordcloud"}
+            {question.kind === "poll" ? "Sondage" : "Nuage de mots"} : {answerCount} réponse{answerCount > 1 ? "s" : ""}
           {:else}
             Bonnes réponses : {correctCount} / {answerCount} ({share(correctCount, answerCount)} %)
           {/if}
           · temps moyen {seconds(question.averageResponseMs)}
         </p>
-        {#if question.kind === "order"}
+        {#if question.kind === "wordcloud"}
+          <ul class="words">
+            {#each question.words as { text, count } (text)}
+              <li><span>{text}</span><span class="count">{count}</span></li>
+            {/each}
+          </ul>
+        {:else if question.kind === "order"}
           <ol class="order">
             {#each question.correctOrder as index (index)}
               <li>{question.choices[index]}</li>
@@ -186,6 +192,23 @@
   .order {
     margin: 0;
     padding-left: 1.5rem;
+  }
+
+  .words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .words li {
+    display: flex;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.3rem 0.9rem;
+    background: var(--background);
   }
 
   .count {

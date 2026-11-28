@@ -43,6 +43,13 @@ export const planets = OrderQuestion.safeExtend({ id: QuestionId }).parse({
   durationSec: 30,
 });
 
+export const space = Question.parse({
+  kind: "wordcloud",
+  id: crypto.randomUUID(),
+  text: "Un mot pour décrire l'espace ?",
+  durationSec: 30,
+});
+
 export const alice = PlayerId.parse(crypto.randomUUID());
 export const bob = PlayerId.parse(crypto.randomUUID());
 export const carol = PlayerId.parse(crypto.randomUUID());
@@ -88,6 +95,8 @@ export const order = (playerId: PlayerId, positions: number[], at = T0): Command
   order: positions,
 });
 
+export const word = (playerId: PlayerId, text: string): Command => ({ type: "word", at: T0, playerId, questionId: space.id, text });
+
 export const kick = (playerId: PlayerId): Command => ({ type: "kick", at: T0, playerId });
 
 export const host = (type: "start" | "next" | "end" | "tick", at = T0): Command => ({ type, at });
@@ -105,6 +114,7 @@ export const playTeams = (...commands: Command[]): Game => replay("teams", comma
 export const playPoll = (...commands: Command[]): Game => replay("solo", commands, [favourite]);
 export const playOrder = (...commands: Command[]): Game => replay("solo", commands, [planets]);
 export const playOrderInTeams = (...commands: Command[]): Game => replay("teams", commands, [planets]);
+export const playWordCloud = (...commands: Command[]): Game => replay("solo", commands, [space]);
 
 function replay(mode: GameMode, commands: Command[], questions: Question[] = [capital, flatEarth]): Game {
   let state = createGame("123456", questions, mode, () => 0);

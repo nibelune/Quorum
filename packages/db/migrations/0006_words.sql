@@ -1,0 +1,1 @@
+ALTER TABLE "game_answers" ADD COLUMN "text" text;

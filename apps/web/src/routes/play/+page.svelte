@@ -73,6 +73,9 @@
   let ranking: { questionId: string; order: number[] } = $state({ questionId: "", order: [] });
   const ranked = $derived(view?.stage.phase === "question" && view.stage.question.questionId === ranking.questionId ? ranking.order : []);
 
+  // Le mot en cours de saisie, pour un nuage de mots.
+  let word = $state("");
+
   function rank(questionId: string, index: number) {
     ranking = { questionId, order: [...ranked, index] };
   }
@@ -120,6 +123,8 @@
               <li><strong>{position + 1}</strong> {stage.question.choices[index]}</li>
             {/each}
           </ol>
+        {:else if stage.question.kind === "wordcloud"}
+          {#if stage.teamWord}<p class="screen">« {stage.teamWord} »</p>{/if}
         {:else}
           <ul class="answers">
             {#each choices as { index, text }, position (index)}
@@ -138,6 +143,20 @@
         </p>
       {:else if stage.answered}
         <p class="screen">Réponse envoyée ! Attends les autres…</p>
+      {:else if stage.question.kind === "wordcloud"}
+        {@const questionId = stage.question.questionId}
+        <p class="text">{stage.question.text}</p>
+        <form
+          class="word"
+          onsubmit={(event) => {
+            event.preventDefault();
+            game?.send({ type: "word", questionId, text: word });
+            word = "";
+          }}
+        >
+          <label>Ta réponse <input bind:value={word} maxlength="20" required autocomplete="off" /></label>
+          <button class="primary" disabled={game?.status !== "open"}>Envoyer</button>
+        </form>
       {:else if stage.question.kind === "order"}
         {@const questionId = stage.question.questionId}
         <p class="text">{stage.question.text}</p>
@@ -190,7 +209,8 @@
         </div>
       {/if}
     {:else if stage.phase === "reveal"}
-      {#if stage.question.kind === "poll"}
+      <!-- Un sondage et un nuage de mots ne rapportent aucun point. -->
+      {#if stage.question.kind === "poll" || stage.question.kind === "wordcloud"}
         <p class="screen">Merci pour {teams ? "votre" : "ta"} réponse !</p>
       {:else if stage.you && stage.you.points > 0}
         <p class="screen good">Bonne réponse !<br /><strong>+{stage.you.points}</strong></p>
@@ -376,6 +396,10 @@
 
   .order-actions button {
     padding-block: 0.9rem;
+  }
+
+  .word {
+    margin-top: 0;
   }
 
   .team-order {

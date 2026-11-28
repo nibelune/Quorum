@@ -13,6 +13,7 @@ import {
   QuestionText,
   TeamId,
   TeamName,
+  Word,
 } from "./domain.ts";
 
 const Seq = z.int().nonnegative();
@@ -30,7 +31,8 @@ export const ShownQuestion = z.object({
   questionId: QuestionId,
   kind: QuestionKind,
   text: QuestionText,
-  choices: Choices,
+  // Vide pour un nuage de mots, où l'on répond librement.
+  choices: Choices.or(z.tuple([])),
   imageUrl: ImageUrl.optional(),
   deadline: z.int(),
 });
@@ -41,6 +43,8 @@ const Reveal = {
   // La bonne réponse d'un QCM, ou l'ordre attendu d'une remise dans l'ordre. Un sondage n'en a pas.
   correctIndex: ChoiceIndex.optional(),
   correctOrder: Order.optional(),
+  // Les mots les plus fréquents d'un nuage de mots, avec le nombre de fois où ils ont été donnés.
+  words: z.array(z.object({ text: Word, count: Count })).optional(),
   distribution: z.array(Count),
   you: z.object({ points: Score, score: Score }).optional(),
 };
@@ -60,6 +64,7 @@ const Stage = z.discriminatedUnion("phase", [
     // Le choix du capitaine, ou son ordre, une fois l'équipe engagée.
     teamAnswer: ChoiceIndex.optional(),
     teamOrder: Order.optional(),
+    teamWord: Word.optional(),
   }),
   z.object({ phase: z.literal("reveal"), question: ShownQuestion, ...Reveal }),
   z.object({ phase: z.literal("leaderboard"), ...Leaderboard }),
@@ -106,7 +111,13 @@ export const ServerMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("captain_changed"), seq: Seq, captain: Nickname }),
   z.object({ type: z.literal("player_left"), seq: Seq, playerId: PlayerId }),
   z.object({ type: z.literal("question_started"), seq: Seq, ...ShownQuestion.shape }),
-  z.object({ type: z.literal("team_answer_locked"), seq: Seq, choiceIndex: ChoiceIndex.optional(), order: Order.optional() }),
+  z.object({
+    type: z.literal("team_answer_locked"),
+    seq: Seq,
+    choiceIndex: ChoiceIndex.optional(),
+    order: Order.optional(),
+    text: Word.optional(),
+  }),
   z.object({ type: z.literal("answer_count"), seq: Seq, count: Count }),
   z.object({ type: z.literal("question_ended"), seq: Seq, questionId: QuestionId, ...Reveal }),
   z.object({ type: z.literal("leaderboard"), seq: Seq, ...Leaderboard }),

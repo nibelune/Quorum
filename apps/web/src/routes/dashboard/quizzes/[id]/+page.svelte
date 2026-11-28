@@ -18,7 +18,9 @@
   const poll = (): DraftQuestion => ({ kind: "poll", text: "", choices: ["", "", "", ""], durationSec: 20 });
   // Les éléments d'une remise dans l'ordre sont saisis dans l'ordre attendu (ADR 0015).
   const order = (): DraftQuestion => ({ kind: "order", text: "", choices: ["", "", ""], correctOrder: [0, 1, 2], durationSec: 30 });
-  const KIND_LABELS = { choice: "", poll: " (sondage)", order: " (remise dans l'ordre)" };
+  // Une réponse libre et courte, sans points.
+  const wordCloud = (): DraftQuestion => ({ kind: "wordcloud", text: "", durationSec: 30 });
+  const KIND_LABELS = { choice: "", poll: " (sondage)", order: " (remise dans l'ordre)", wordcloud: " (nuage de mots)" };
 
   let draft: QuizInput | null = $state(null);
   let error = $state("");
@@ -39,11 +41,13 @@
   }
 
   function addChoice(question: DraftQuestion) {
+    if (question.kind === "wordcloud") return;
     question.choices.push("");
     if (question.kind === "order") question.correctOrder = question.choices.map((_, index) => index);
   }
 
   function removeChoice(question: DraftQuestion, index: number) {
+    if (question.kind === "wordcloud") return;
     question.choices.splice(index, 1);
     switch (question.kind) {
       case "choice":
@@ -132,6 +136,9 @@
         {#if question.kind === "order"}
           <p class="hint">Saisissez les éléments dans le bon ordre : chaque joueur les verra mélangés.</p>
         {/if}
+        {#if question.kind === "wordcloud"}
+          <p class="hint">Chaque joueur répond par un mot ou une courte expression, de 20 caractères au plus.</p>
+        {:else}
         <ol>
           {#each question.choices, c}
             <li>
@@ -156,9 +163,10 @@
             </li>
           {/each}
         </ol>
+        {/if}
 
         <div class="row">
-          {#if question.choices.length < MAX_CHOICES}
+          {#if question.kind !== "wordcloud" && question.choices.length < MAX_CHOICES}
             <button
               type="button"
               onclick={() => {
@@ -196,6 +204,9 @@
       <button type="button" onclick={() => {
           addQuestion(order());
         }}>Ajouter une remise dans l'ordre</button>
+      <button type="button" onclick={() => {
+          addQuestion(wordCloud());
+        }}>Ajouter un nuage de mots</button>
     </div>
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}

@@ -38,7 +38,7 @@ export function resultRoutes(app: FastifyInstance, { db }: Deps): void {
       // Tant que le worker n'a pas enregistré ses résultats, une partie n'en a pas.
       if (!game?.endedAt) return reply.code(404).send(null);
 
-      const [byQuestion, byChoice, teams, players] = await Promise.all([
+      const [byQuestion, byChoice, byWord, teams, players] = await Promise.all([
         // Une réponse rapporte des points si et seulement si elle est juste.
         db
           .select({
@@ -55,6 +55,12 @@ export function resultRoutes(app: FastifyInstance, { db }: Deps): void {
           .from(gameAnswers)
           .where(and(eq(gameAnswers.gameId, gameId), isNotNull(gameAnswers.choiceIndex)))
           .groupBy(gameAnswers.questionId, gameAnswers.choiceIndex),
+        db
+          .select({ questionId: gameAnswers.questionId, text: gameAnswers.text, count: sql<number>`count(*)::int` })
+          .from(gameAnswers)
+          .where(and(eq(gameAnswers.gameId, gameId), isNotNull(gameAnswers.text)))
+          .groupBy(gameAnswers.questionId, gameAnswers.text)
+          .orderBy(desc(sql`count(*)`), asc(gameAnswers.text)),
         // Le rang suit les règles de la partie : à score égal, même rang, et l'équipe créée la plus tôt passe devant.
         db
           .select({
@@ -90,7 +96,8 @@ export function resultRoutes(app: FastifyInstance, { db }: Deps): void {
             ...question,
             answerCount: totals?.answerCount ?? 0,
             correctCount: totals?.correctCount ?? 0,
-            distribution: question.choices.map((_, index) => count(index)),
+            distribution: question.kind === "wordcloud" ? [] : question.choices.map((_, index) => count(index)),
+            words: byWord.flatMap(({ questionId, text, count }) => (questionId === question.id && text ? [{ text, count }] : [])).slice(0, 50),
             averageResponseMs: totals?.averageResponseMs ?? null,
           };
         }),

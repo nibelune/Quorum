@@ -58,7 +58,11 @@ export const OrderQuestion = z
   .object({ kind: z.literal("order"), ...common, choices: Choices.min(3), correctOrder: Order })
   .refine((question) => isOrderOf(question.correctOrder, question.choices));
 
-export const QuestionKind = z.enum(["choice", "poll", "order"]);
+// Un nuage de mots : une réponse libre et courte, sans points (ADR 0015).
+export const WordCloudQuestion = z.object({ kind: z.literal("wordcloud"), ...common });
+export const Word = z.string().trim().min(1).max(20);
+
+export const QuestionKind = z.enum(["choice", "poll", "order", "wordcloud"]);
 export type QuestionKind = z.infer<typeof QuestionKind>;
 
 const withId = { id: QuestionId };
@@ -66,5 +70,6 @@ export const Question = z.discriminatedUnion("kind", [
   MultipleChoiceQuestion.safeExtend(withId),
   PollQuestion.safeExtend(withId),
   OrderQuestion.safeExtend(withId),
+  WordCloudQuestion.safeExtend(withId),
 ]);
 export type Question = z.infer<typeof Question>;

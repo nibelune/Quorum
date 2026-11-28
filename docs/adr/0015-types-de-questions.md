@@ -13,7 +13,7 @@ La phase 3 ajoute trois types de questions au QCM : le sondage, la remise dans l
 - **Une migration SQL** marque `choice` les questions déjà enregistrées, dans les quiz comme dans les parties jouées.
 - **Sondage** (`poll`) : des choix sans bonne réponse. Il ne rapporte aucun point ; la révélation montre la répartition des votes.
 - **Remise dans l'ordre** (`order`) : 3 ou 4 éléments, présentés mélangés sur chaque téléphone. Le score est « tout ou rien », avec la même formule de temps que le QCM.
-- **Nuage de mots** (`wordcloud`) : une réponse libre de 20 caractères au plus, normalisée (casse, espaces). Il ne rapporte aucun point ; l'animateur peut masquer un mot sur l'écran projeté.
+- **Nuage de mots** (`wordcloud`) : une réponse libre de 20 caractères au plus, normalisée (casse, espaces). Il ne rapporte aucun point ; l'animateur peut masquer un mot sur l'écran projeté. Ce masquage reste local à cet écran : c'est le seul où le nuage s'affiche, les téléphones n'y montrent qu'un remerciement.
 - En mode équipes, seul le capitaine répond, quel que soit le type.
 
 ## Conséquences

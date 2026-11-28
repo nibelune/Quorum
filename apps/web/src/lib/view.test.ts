@@ -107,6 +107,11 @@ describe("joueur", () => {
     expect(stageOf(locked)).toMatchObject({ answered: true, teamOrder: [2, 0, 1] });
   });
 
+  test("voit le mot donné par son capitaine pour un nuage de mots", () => {
+    const locked = reduceView(at(inQuestion(player)), { type: "team_answer_locked", seq: 2, text: "immense" });
+    expect(stageOf(locked)).toMatchObject({ answered: true, teamWord: "immense" });
+  });
+
   test("quand le capitaine est exclu, son successeur prend la main et répond à son tour", () => {
     const locked = reduceView(at(inQuestion(player)), { type: "team_answer_locked", seq: 2, choiceIndex: 1 });
     const changed = reduceView(locked, { type: "captain_changed", seq: 3, captain: "Bob" });

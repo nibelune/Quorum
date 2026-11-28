@@ -29,6 +29,9 @@ import {
   playOrder,
   playOrderInTeams,
   playPoll,
+  playWordCloud,
+  space,
+  word,
 } from "./testing.ts";
 
 const deadline = T0 + capital.durationSec * 1000;
@@ -371,5 +374,35 @@ describe("remise dans l'ordre", () => {
       teamId: red,
       order: [3, 2, 1, 0],
     });
+  });
+});
+
+describe("nuage de mots", () => {
+  const started = [join(alice, "Alice"), join(bob, "Bob"), join(carol, "Carol"), host("start")];
+
+  test("compte les mots normalisés, du plus donné au moins donné, sans points", () => {
+    const { events } = playWordCloud(...started, word(alice, "Immense"), word(bob, "  immense "), word(carol, "Noir"));
+    expect(events.at(-1)).toMatchObject({
+      type: "question_ended",
+      questionId: space.id,
+      distribution: [],
+      words: [
+        { text: "immense", count: 2 },
+        { text: "noir", count: 1 },
+      ],
+      results: { [soloTeam(alice)]: { points: 0, text: "immense" }, [soloTeam(carol)]: { points: 0, text: "noir" } },
+    });
+  });
+
+  test.each([
+    ["un choix à la place d'un mot", answer(alice, 0, T0, space.id)],
+    ["un ordre à la place d'un mot", { ...order(alice, [0, 1, 2]), questionId: space.id }],
+  ])("refuse %s", (_, command) => {
+    expect(reduce(playWordCloud(...started).state, command)).toEqual({ ok: false, error: "invalid_message" });
+  });
+
+  test("refuse un mot en réponse à un QCM", () => {
+    const written: Command = { type: "word", at: T0, playerId: alice, questionId: capital.id, text: "Canberra" };
+    expect(reduce(play(join(alice, "Alice"), host("start")).state, written)).toMatchObject({ error: "invalid_message" });
   });
 });

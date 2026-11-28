@@ -233,8 +233,13 @@ describe("reconnexion", () => {
 
   test("si les événements manqués ont été purgés du stream, le client reçoit un snapshot", async () => {
     const { gameId, pin, hostToken } = await createTestGame(node.redis);
+    // Un premier écran voit passer les deux arrivées : le nœud a lu le stream avant qu'il ne soit purgé.
+    const watcher = await connectHost(node.url, hostToken);
     await joinAs(node.url, pin, "Alice");
     await joinAs(node.url, pin, "Bob");
+    expect(await watcher.receive("player_joined")).toMatchObject({ seq: 1 });
+    expect(await watcher.receive("player_joined")).toMatchObject({ seq: 2 });
+    watcher.close();
     await node.redis.xtrim(keys(gameId).events, "MINID", "3-0");
 
     const host = await connect(node.url);

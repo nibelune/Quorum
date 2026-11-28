@@ -134,9 +134,10 @@ async function handleMessage(node: Node, client: Client, data: RawData): Promise
       await addCommand(deps, gameId, command, client);
       return;
     }
-    // Un choix, ou l'ordre d'une remise dans l'ordre : le moteur vérifie qu'il convient à la question.
+    // Un choix, un ordre ou un mot : le moteur vérifie que la réponse convient à la question.
     case "answer":
-    case "order": {
+    case "order":
+    case "word": {
       if (identity?.role !== "player") {
         fail(client, "forbidden");
         return;

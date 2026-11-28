@@ -90,8 +90,8 @@ test("enregistre les équipes, les joueurs et les réponses d'une partie termin�
       { gameId, playerId: carol, nickname: "Carol", teamId: blue },
     ],
     answers: [
-      { gameId, questionId: question.id, teamId: red, choiceIndex: 0, responseMs: 2000, points: 900 },
-      { gameId, questionId: question.id, teamId: blue, choiceIndex: 1, responseMs: 5000, points: 0 },
+      { gameId, questionId: question.id, teamId: red, choiceIndex: 0, text: null, responseMs: 2000, points: 900 },
+      { gameId, questionId: question.id, teamId: blue, choiceIndex: 1, text: null, responseMs: 5000, points: 0 },
     ],
   });
 });
