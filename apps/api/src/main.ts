@@ -35,6 +35,10 @@ const storage = {
 };
 const app = buildApp({ db, redis, auth, sessionSecret: env.SESSION_SECRET, storage }, { base: { nodeId: hostname() } });
 
+// Postgres peut couper une connexion inactive (redémarrage, bascule) : le pool l'écarte, l'erreur est seulement journalisée.
+db.$client.on("error", (error) => {
+  app.log.error({ err: error }, "connexion Postgres perdue");
+});
 app.addHook("onClose", async () => {
   await db.$client.end();
   redis.disconnect();

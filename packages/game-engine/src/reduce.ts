@@ -1,4 +1,4 @@
-import type { ErrorCode, Question, TeamId } from "@quorum/protocol";
+import { type ErrorCode, type Question, type TeamId, Word } from "@quorum/protocol";
 import {
   captainOf,
   correctIndexOf,
@@ -117,8 +117,11 @@ function given(question: Question, command: AnswerCommand) {
         new Set(command.order).size === command.order.length
         ? { order: command.order }
         : null;
-    case "word":
-      return question.kind === "wordcloud" ? { text: normalizeWord(command.text) } : null;
+    // La normalisation peut allonger un mot (« İ » devient « i̇ ») : il doit rester un mot valide.
+    case "word": {
+      const text = normalizeWord(command.text);
+      return question.kind === "wordcloud" && Word.safeParse(text).success ? { text } : null;
+    }
   }
 }
 

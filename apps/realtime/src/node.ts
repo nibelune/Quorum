@@ -19,7 +19,7 @@ export interface RealtimeNode {
 
 export function startNode(deps: Deps): RealtimeNode {
   const node: Node = { deps, clients: new Map(), games: new Map() };
-  // Au-delà de maxPayload, ws ferme la connexion avec le code 1009.
+  // Au-delà de maxPayload, ws émet une erreur puis ferme la connexion avec le code 1009.
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
 
   const server = createServer((request, response) => {
@@ -27,6 +27,8 @@ export function startNode(deps: Deps): RealtimeNode {
   });
   server.on("upgrade", (request, socket, head) => {
     if (request.url !== "/ws" || request.headers.origin !== deps.publicOrigin) {
+      // Le serveur HTTP n'écoute plus les erreurs d'une socket passée en upgrade : une coupure arrêterait le processus.
+      socket.on("error", () => socket.destroy());
       socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
       return;
     }
@@ -35,8 +37,11 @@ export function startNode(deps: Deps): RealtimeNode {
     });
   });
 
-  const replies = deps.redis.duplicate();
-  void replies.subscribe(`node:${deps.nodeId}:replies`);
+  // Pendant une panne de Redis, l'abonnement attend la reconnexion au lieu d'échouer.
+  const replies = deps.redis.duplicate({ maxRetriesPerRequest: null });
+  replies.subscribe(`node:${deps.nodeId}:replies`).catch((error: unknown) => {
+    deps.logger.error({ err: error }, "abonnement aux réponses impossible");
+  });
   replies.on("message", (_channel: string, text: string) => {
     const reply = Reply.safeParse(parseJson(text));
     if (!reply.success) return;

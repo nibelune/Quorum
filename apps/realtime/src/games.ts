@@ -107,12 +107,14 @@ export async function addCommand(deps: Deps, gameId: GameId, command: Command, r
 }
 
 // Le chargement est mémorisé sous forme de promesse : deux clients qui arrivent ensemble partagent la même partie.
+// Une partie introuvable ou un chargement en échec (Redis en panne) est oublié : le prochain client réessaiera.
 export function ensureGame(node: Node, gameId: GameId): Promise<LocalGame | null> {
   const known = node.games.get(gameId);
   if (known) return known;
   const loading = loadGame(node, gameId);
   node.games.set(gameId, loading);
-  void loading.then((game) => game ?? node.games.delete(gameId));
+  const forget = () => node.games.delete(gameId);
+  void loading.then((game) => game ?? forget(), forget);
   return loading;
 }
 

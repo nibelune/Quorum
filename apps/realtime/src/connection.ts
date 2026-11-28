@@ -53,10 +53,16 @@ export function handleConnection(node: Node, socket: WebSocket, request: Incomin
         client.log.error({ err: error }, "message non traité");
       });
   });
+  // Une trame trop grande ou malformée : ws émet l'erreur, puis ferme la connexion (1009 ou 1002).
+  socket.on("error", (error) => {
+    client.log.warn({ err: error }, "trame refusée");
+  });
   socket.on("close", (code) => {
     node.clients.delete(id);
     client.joining = undefined;
-    void leave(node, client);
+    leave(node, client).catch((error: unknown) => {
+      client.log.error({ err: error }, "départ non traité");
+    });
     client.log.info({ code }, "fermeture");
   });
 }

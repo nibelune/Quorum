@@ -401,6 +401,10 @@ describe("nuage de mots", () => {
     expect(reduce(playWordCloud(...started).state, command)).toEqual({ ok: false, error: "invalid_message" });
   });
 
+  test("refuse un mot que la normalisation rend trop long", () => {
+    expect(reduce(playWordCloud(...started).state, word(alice, "İ".repeat(20)))).toEqual({ ok: false, error: "invalid_message" });
+  });
+
   test("refuse un mot en réponse à un QCM", () => {
     const written: Command = { type: "word", at: T0, playerId: alice, questionId: capital.id, text: "Canberra" };
     expect(reduce(play(join(alice, "Alice"), host("start")).state, written)).toMatchObject({ error: "invalid_message" });

@@ -22,6 +22,10 @@ const env = z
 
 const logger = pino();
 const db = createDb(env.DATABASE_URL);
+// Postgres peut couper une connexion inactive (redémarrage, bascule) : le pool l'écarte, l'erreur est seulement journalisée.
+db.$client.on("error", (error) => {
+  logger.error({ err: error }, "connexion Postgres perdue");
+});
 // BullMQ attend ses tâches par des commandes bloquantes : elles ne doivent pas échouer après quelques tentatives.
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const storage = {

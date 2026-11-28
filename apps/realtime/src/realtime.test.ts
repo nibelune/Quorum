@@ -43,6 +43,16 @@ describe("connexion", () => {
     expect(serverTime).toBeGreaterThanOrEqual(before);
   });
 
+  test("ferme la connexion sur un message trop long, et continue de servir les autres", async () => {
+    const client = await connect(node.url);
+    client.send({ type: "hello", protocolVersion: PROTOCOL_VERSION, padding: "x".repeat(5000) });
+    expect(await client.closed).toBe(1009);
+    const other = await connect(node.url);
+    other.send({ type: "hello", protocolVersion: PROTOCOL_VERSION });
+    other.send({ type: "ping", t: 1 });
+    await other.receive("pong");
+  });
+
   test("ferme la connexion au-delà de 20 messages par seconde", async () => {
     const client = await connect(node.url);
     for (let i = 0; i < 21; i++) client.send({ type: "hello", protocolVersion: PROTOCOL_VERSION });
