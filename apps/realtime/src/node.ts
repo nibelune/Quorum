@@ -50,7 +50,8 @@ export function startNode(deps: Deps): RealtimeNode {
     });
   });
 
-  const stops = [startCoordinator(node), startBroadcast(node)];
+  const stopCoordinator = startCoordinator(node);
+  const stops = [stopCoordinator, startBroadcast(node)];
 
   async function close(): Promise<void> {
     for (const socket of wss.clients) socket.terminate();
@@ -66,6 +67,8 @@ export function startNode(deps: Deps): RealtimeNode {
     async shutdown() {
       deps.logger.info("arrêt progressif");
       server.close();
+      // Plus aucun lease acquis ni renouvelé ici : d'autres nœuds reprennent les parties pendant que les clients s'y reconnectent.
+      await stopCoordinator();
       for (const game of await localGames(node)) await releaseLease(node, game);
       const closing = [...wss.clients].map((socket) => once(socket, "close"));
       for (const socket of wss.clients) socket.close(1012, "Redémarrage du service");

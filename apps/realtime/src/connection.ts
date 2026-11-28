@@ -86,6 +86,11 @@ async function handleMessage(node: Node, client: Client, data: RawData): Promise
 
   switch (message.type) {
     case "hello": {
+      // Une connexion suit une seule partie : un second hello la laisserait servie ici après son départ.
+      if (client.helloed) {
+        fail(client, "forbidden");
+        return;
+      }
       if (message.protocolVersion !== PROTOCOL_VERSION) {
         send(client, { type: "reload" });
         client.socket.close();
@@ -191,29 +196,39 @@ async function attach(node: Node, client: Client, identity: Identity, lastSeq?: 
     fail(client, "game_not_found");
     return;
   }
+  const state = await currentState(node.deps, game);
+  // Pendant la lecture, le dernier autre client de la partie a pu la libérer sur ce nœud : on la recharge.
+  if (game.released) {
+    if (node.clients.has(client.id)) await attach(node, client, identity, lastSeq);
+    return;
+  }
+  // Même à la reconnexion, le snapshot vérifie que le joueur fait toujours partie de la partie.
+  const message = state ? snapshot(state, identity) : null;
+  if (!message) fail(client, "game_not_found");
+  else if (message.type === "error") {
+    send(client, message);
+    client.socket.close();
+  }
+  // Partie expirée, joueur exclu, ou client parti pendant la lecture : la partie n'est peut-être plus servie pour personne ici.
+  if (!state || message?.type !== "snapshot" || !node.clients.has(client.id)) {
+    await release(node, game);
+    return;
+  }
   client.identity = identity;
   client.log = node.deps.logger.child({
     connId: client.id,
     gameId: game.id,
     ...(identity.role === "player" && { playerId: identity.playerId }),
   });
+  game.clients.set(client, identity);
   if (lastSeq !== undefined) {
     // Reconnexion : la diffusion lui renvoie les événements manqués, ou un snapshot s'ils ont été purgés du stream.
     client.position = lastSeq;
-    game.clients.set(client, identity);
-    return;
-  }
-  const state = await currentState(node.deps, game);
-  if (!state) {
-    fail(client, "game_not_found");
     return;
   }
   // Les événements diffusés pendant la lecture de l'état seront rattrapés à partir de cette position.
-  const message = snapshot(state, identity);
   client.position = state.seq;
-  game.clients.set(client, identity);
   send(client, message);
-  if (message.type === "error") client.socket.close();
 }
 
 async function leave(node: Node, client: Client): Promise<void> {

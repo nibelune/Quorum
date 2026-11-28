@@ -56,6 +56,8 @@ export interface LocalGame {
   clients: Map<Client, Recipient>;
   cursor: string;
   coordination: Coordination | null;
+  // Plus servie par ce nœud : un client ou un lease obtenu pendant une lecture ne doit pas s'y accrocher.
+  released: boolean;
   log: Logger;
 }
 
@@ -123,7 +125,7 @@ async function loadGame(node: Node, gameId: GameId): Promise<LocalGame | null> {
   if (!state) return null;
   const log = node.deps.logger.child({ gameId });
   log.info("partie servie");
-  return { id: gameId, clients: new Map(), cursor: `${String(state.seq)}-0`, coordination: null, log };
+  return { id: gameId, clients: new Map(), cursor: `${String(state.seq)}-0`, coordination: null, released: false, log };
 }
 
 export async function readState(deps: Deps, gameId: GameId): Promise<GameState | null> {
@@ -152,7 +154,8 @@ export async function releaseLease(node: Node, game: LocalGame): Promise<void> {
 
 // Plus aucun client ici : le nœud cesse de servir la partie.
 export async function release(node: Node, game: LocalGame): Promise<void> {
-  if (game.clients.size > 0) return;
+  if (game.clients.size > 0 || game.released) return;
+  game.released = true;
   node.games.delete(game.id);
   game.log.info("partie libérée");
   await releaseLease(node, game);

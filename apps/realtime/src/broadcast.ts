@@ -37,14 +37,12 @@ async function catchUp(node: Node, redis: Redis, game: LocalGame): Promise<void>
     if (client.position >= head) continue;
     const from = `${String(client.position + 1)}-0`;
     const entries = await redis.xrange(keys(game.id).events, from, game.cursor);
-    if (entries[0]?.[0] === from) {
-      for (const [id, fields] of entries) {
-        const event = parseEvent(game, id, fields);
-        if (event) deliver(client, recipient, event);
-      }
+    const events = entries.map(([id, fields]) => parseEvent(game, id, fields));
+    if (entries[0]?.[0] === from && events.every((event) => event !== null)) {
+      for (const event of events) deliver(client, recipient, event);
       continue;
     }
-    // Les événements manquants ont été purgés du stream : le client repart d'un snapshot.
+    // Les événements manquants ont été purgés du stream, ou l'un d'eux est illisible : le client repart d'un snapshot.
     const state = await currentState(node.deps, game);
     if (!state) continue;
     client.position = state.seq;

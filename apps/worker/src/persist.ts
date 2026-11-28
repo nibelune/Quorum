@@ -5,6 +5,8 @@ import { eq } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import type { Logger } from "pino";
 
+const ANSWERS_PER_INSERT = 1000;
+
 export interface Deps {
   db: Db;
   redis: Redis;
@@ -47,7 +49,10 @@ export async function persistGame({ db, redis, logger }: Deps, gameId: GameId, e
       await tx.insert(gameTeams).values(state.teams.map(({ teamId, name, score }, position) => ({ gameId, teamId, name, score, position })));
       await tx.insert(gamePlayers).values(state.players.map(({ playerId, nickname, teamId }) => ({ gameId, playerId, nickname, teamId })));
     }
-    if (answers.length > 0) await tx.insert(gameAnswers).values(answers);
+    // Postgres limite une requête à 65 535 paramètres : 7 par réponse, soit 9 362 réponses au plus.
+    for (let start = 0; start < answers.length; start += ANSWERS_PER_INSERT) {
+      await tx.insert(gameAnswers).values(answers.slice(start, start + ANSWERS_PER_INSERT));
+    }
     logger.info({ gameId, teams: state.teams.length, answers: answers.length }, "résultats enregistrés");
   });
 }

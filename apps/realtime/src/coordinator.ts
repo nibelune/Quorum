@@ -14,6 +14,7 @@ import {
   type Node,
   parseJson,
   readState,
+  releaseLease,
   type Reply,
   startLoop,
 } from "./games.ts";
@@ -34,8 +35,9 @@ const RENEW_SCRIPT = `if redis.call("GET", KEYS[1]) == ARGV[1] then return redis
 
 export function startCoordinator(node: Node): () => Promise<void> {
   // Renouvelé bien avant son expiration : une pause du processus ne suffit pas à le perdre.
+  let maintaining = Promise.resolve();
   const leases = setInterval(() => {
-    maintainLeases(node).catch((error: unknown) => {
+    maintaining = maintainLeases(node).catch((error: unknown) => {
       node.deps.logger.error({ err: error }, "leases non entretenus");
     });
   }, node.deps.leaseMs * 0.3);
@@ -58,13 +60,23 @@ export function startCoordinator(node: Node): () => Promise<void> {
     );
     for (const [stream, entries] of streams ?? []) {
       const game = coordinated.find((candidate) => keys(candidate.id).commands === stream);
-      if (game?.coordination) await coordinate(node, game, game.coordination, entries);
+      const coordination = game?.coordination;
+      if (!game || !coordination) continue;
+      try {
+        await coordinate(node, game, coordination, entries);
+      } catch (error) {
+        // Écrit ou non, le lot laisse un doute sur l'état en mémoire : le lease est rendu, et le prochain coordinateur
+        // repart de l'état écrit dans Redis, en appliquant les commandes restées dans le stream.
+        game.log.error({ err: error }, "lot de commandes en échec : lease rendu");
+        if (game.coordination === coordination) await releaseLease(node, game);
+      }
     }
   });
 
+  // Le passage en cours se termine : aucun lease n'est acquis après l'arrêt.
   return async () => {
     clearInterval(leases);
-    await stopCommands();
+    await Promise.all([maintaining, stopCommands()]);
   };
 }
 
@@ -82,11 +94,24 @@ async function maintainLeases(node: Node): Promise<void> {
     // Le nouveau coordinateur repart de l'état écrit par le précédent ; les commandes restées dans le stream seront appliquées.
     const state = await readState(node.deps, game.id);
     if (!state) continue;
+    // Le coordinateur précédent a pu tomber entre le commit de la fin de partie et l'ajout de la tâche. Si l'ajout échoue,
+    // le lease n'est pas utilisé : il expire, et un prochain passage réessaiera.
+    if (state.current.phase === "ended") {
+      try {
+        await persistResults(node, game);
+      } catch (error) {
+        game.log.error({ err: error }, "tâche de fin non ajoutée");
+        continue;
+      }
+    }
     game.coordination = { lease: `${nodeId}:${String(token)}`, state, tick: undefined };
+    // Libérée pendant ces lectures : plus personne ne la suit ici, le lease est rendu aussitôt.
+    if (game.released) {
+      await releaseLease(node, game);
+      continue;
+    }
     scheduleTicks(node, game, game.coordination);
     game.log.info({ lease: game.coordination.lease }, "lease acquis");
-    // Le coordinateur précédent a pu tomber entre le commit de la fin de partie et l'ajout de la tâche.
-    if (state.current.phase === "ended") await persistResults(node, game);
   }
 }
 
@@ -128,9 +153,9 @@ async function coordinate(
   }
 
   if (state.current.phase !== coordination.state.current.phase) game.log.info({ phase: state.current.phase }, "transition");
-  if (events.some(({ type }) => type === "game_ended")) await persistResults(node, game);
   coordination.state = state;
   if (game.coordination === coordination) scheduleTicks(node, game, coordination);
+  if (events.some(({ type }) => type === "game_ended")) await persistResults(node, game);
   // Un seul aller-retour vers Redis pour toutes les réponses du lot. `exec` ne rejette pas : chaque commande rend son erreur.
   const pipeline = node.deps.redis.pipeline();
   for (const { nodeId, connId, result } of replies) pipeline.publish(`node:${nodeId}:replies`, JSON.stringify({ connId, result }));

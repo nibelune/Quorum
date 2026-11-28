@@ -96,6 +96,17 @@ test("enregistre les équipes, les joueurs et les réponses d'une partie termin�
   });
 });
 
+test("enregistre toutes les réponses d'une grande partie, au-delà du nombre de paramètres permis par requête", async () => {
+  const gameId = await playGame();
+  const results = Object.fromEntries(
+    Array.from({ length: 10_000 }, () => [crypto.randomUUID(), { points: 0, score: 0, choiceIndex: 1, responseMs: 1000 }]),
+  );
+  const round = { type: "question_ended", seq: 99, questionId: crypto.randomUUID(), distribution: [0, 10_000], results };
+  await redis.rpush(`game:${gameId}:rounds`, JSON.stringify(round));
+  await persistGame(deps, gameId, endedAt);
+  expect(await db.$count(gameAnswers, eq(gameAnswers.gameId, gameId))).toBe(10_002);
+});
+
 test("peut être rejouée sans dupliquer les résultats", async () => {
   const gameId = await playGame();
   await persistGame(deps, gameId, endedAt);

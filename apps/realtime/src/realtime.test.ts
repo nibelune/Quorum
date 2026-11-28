@@ -1,4 +1,5 @@
-import { PROTOCOL_VERSION } from "@quorum/protocol";
+import { type GameEvent, GameState, reduce } from "@quorum/game-engine";
+import { PlayerId, PROTOCOL_VERSION, TeamId } from "@quorum/protocol";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { keys, parseJson } from "./games.ts";
 import { connect, connectHost, createTestGame, joinAs, question, startTestNode, visit } from "./testing.ts";
@@ -19,6 +20,13 @@ describe("connexion", () => {
     client.send({ type: "hello", protocolVersion: PROTOCOL_VERSION + 1 });
     await client.receive("reload");
     await client.closed;
+  });
+
+  test("refuse un second hello sur la même connexion", async () => {
+    const client = await connect(node.url);
+    client.send({ type: "hello", protocolVersion: PROTOCOL_VERSION });
+    client.send({ type: "hello", protocolVersion: PROTOCOL_VERSION });
+    expect(await client.receive("error")).toEqual({ type: "error", code: "forbidden" });
   });
 
   test("exige hello avant tout autre message", async () => {
@@ -189,6 +197,36 @@ describe("partie", () => {
     expect(await player.receive("error")).toEqual({ type: "error", code: "kicked" });
     await player.closed;
   });
+
+  test("un joueur exclu ne peut pas revenir avec son jeton, même en reprenant là où il en était", async () => {
+    const { pin, hostToken } = await createTestGame(node.redis);
+    const host = await connectHost(node.url, hostToken);
+    const { player, token } = await joinAs(node.url, pin, "Alice");
+    const { playerId } = await host.receive("player_joined");
+    host.send({ type: "kick", playerId });
+    await player.closed;
+    // Reprendre après l'exclusion : le rattrapage ne la lui renverra pas.
+    const { seq } = await host.receive("player_left");
+
+    const again = await connect(node.url);
+    again.send({ type: "hello", protocolVersion: PROTOCOL_VERSION, token, lastSeq: seq });
+    expect(await again.receive("error")).toEqual({ type: "error", code: "kicked" });
+    await again.closed;
+  });
+
+  test("si la tâche de fin ne peut être ajoutée, le lease est rendu et le coordinateur suivant l'ajoute", async () => {
+    const { gameId, hostToken } = await createTestGame(node.redis);
+    const host = await connectHost(node.url, hostToken);
+    vi.spyOn(node.jobs, "add").mockRejectedValueOnce(new Error("Redis indisponible"));
+    host.send({ type: "end" });
+    await host.receive("game_ended");
+    await vi.waitFor(
+      async () => {
+        expect(await node.jobs.getJob(gameId)).toMatchObject({ name: "persist-game", data: { gameId } });
+      },
+      { timeout: 3000 },
+    );
+  });
 });
 
 describe("mode équipes", () => {
@@ -254,6 +292,28 @@ describe("reconnexion", () => {
 
     const host = await connect(node.url);
     host.send({ type: "hello", protocolVersion: PROTOCOL_VERSION, token: hostToken, lastSeq: 0 });
+    const { seq, view } = await host.receive("snapshot");
+    expect(seq).toBe(2);
+    expect(view).toMatchObject({ players: [{ nickname: "Alice" }, { nickname: "Bob" }] });
+  });
+  test("un événement illisible ne bloque pas les clients : ils repartent d'un snapshot", async () => {
+    const { gameId, hostToken } = await createTestGame(node.redis);
+    // Un autre nœud coordonne la partie : c'est lui qui écrit l'état et les événements, l'un d'eux illisible.
+    await node.redis.set(keys(gameId).lease, "autre-noeud:1", "PX", 60_000);
+    const host = await connectHost(node.url, hostToken);
+    let state = GameState.parse(parseJson((await node.redis.get(keys(gameId).state)) ?? undefined));
+    const events: GameEvent[] = [];
+    for (const nickname of ["Alice", "Bob"]) {
+      const playerId = PlayerId.parse(crypto.randomUUID());
+      const result = reduce(state, { type: "join", at: Date.now(), playerId, nickname, newTeamId: TeamId.parse(crypto.randomUUID()) });
+      if (!result.ok) throw new Error(result.error);
+      state = result.state;
+      events.push(...result.events);
+    }
+    await node.redis.set(keys(gameId).state, JSON.stringify(state));
+    await node.redis.xadd(keys(gameId).events, "1-0", "event", "illisible");
+    await node.redis.xadd(keys(gameId).events, "2-0", "event", JSON.stringify(events[1]));
+
     const { seq, view } = await host.receive("snapshot");
     expect(seq).toBe(2);
     expect(view).toMatchObject({ players: [{ nickname: "Alice" }, { nickname: "Bob" }] });
