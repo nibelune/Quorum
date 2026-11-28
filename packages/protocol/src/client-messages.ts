@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { ChoiceIndex, Nickname, Order, Pin, PlayerId, QuestionId, TeamId, TeamName, Word } from "./domain.ts";
 
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 9;
 
 // En mode équipes, le joueur crée une équipe ou en rejoint une existante.
 export const TeamChoice = z.union([z.object({ create: TeamName }), z.object({ join: TeamId })]);
 export type TeamChoice = z.infer<typeof TeamChoice>;
+
+export const Step = z.enum(["question", "reveal", "leaderboard"]);
+export type Step = z.infer<typeof Step>;
 
 export const ClientMessage = z.discriminatedUnion("type", [
   // Toute version est acceptée ici : un client périmé doit recevoir `reload`, pas une erreur de validation.
@@ -28,7 +31,8 @@ export const ClientMessage = z.discriminatedUnion("type", [
   // Réponse à un nuage de mots.
   z.object({ type: z.literal("word"), questionId: QuestionId, text: Word }),
   z.object({ type: z.literal("start") }),
-  z.object({ type: z.literal("next") }),
+  // L'étape que l'animateur fait avancer : un `next` en retard (double-clic) ne fait pas sauter la suivante.
+  z.object({ type: z.literal("next"), from: Step }),
   z.object({ type: z.literal("kick"), playerId: PlayerId }),
   z.object({ type: z.literal("end") }),
 ]);

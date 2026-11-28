@@ -22,6 +22,17 @@ const MESSAGES_PER_SECOND = 20;
 // mais tester les PIN un par un reste impraticable.
 const UNKNOWN_PINS_PER_MINUTE = 10;
 
+// Vérifie la limite, cherche le PIN et compte un PIN inconnu en une seule opération : des recherches simultanées,
+// depuis plusieurs connexions d'une même IP, ne peuvent pas toutes passer sous la limite.
+// KEYS : compteur de l'IP, PIN ; ARGV : limite. Renvoie l'identifiant de la partie, ou le code d'erreur.
+const LOOKUP_SCRIPT = `
+if tonumber(redis.call("GET", KEYS[1]) or "0") >= tonumber(ARGV[1]) then return "rate_limited" end
+local gameId = redis.call("GET", KEYS[2])
+if gameId then return gameId end
+redis.call("INCR", KEYS[1])
+redis.call("EXPIRE", KEYS[1], 60, "NX")
+return "game_not_found"`;
+
 export function handleConnection(node: Node, socket: WebSocket, request: IncomingMessage): void {
   const { deps } = node;
   const id = randomUUID();
@@ -111,15 +122,13 @@ async function handleMessage(node: Node, client: Client, data: RawData): Promise
         fail(client, "forbidden");
         return;
       }
-      const limitKey = `ratelimit:lookup:${client.ip}`;
-      if (Number(await deps.redis.get(limitKey)) >= UNKNOWN_PINS_PER_MINUTE) {
+      const found = await deps.redis.eval(LOOKUP_SCRIPT, 2, `ratelimit:lookup:${client.ip}`, `pin:${message.pin}`, UNKNOWN_PINS_PER_MINUTE);
+      if (found === "rate_limited") {
         fail(client, "rate_limited");
         return;
       }
-      const gameId = GameId.safeParse(await deps.redis.get(`pin:${message.pin}`));
+      const gameId = GameId.safeParse(found);
       if (!gameId.success || !(await ensureGame(node, gameId.data))) {
-        await deps.redis.incr(limitKey);
-        await deps.redis.expire(limitKey, 60, "NX");
         fail(client, "game_not_found");
         return;
       }
@@ -165,9 +174,7 @@ async function handleMessage(node: Node, client: Client, data: RawData): Promise
         fail(client, "forbidden");
         return;
       }
-      const command: Command =
-        message.type === "kick" ? { type: "kick", at: now, playerId: message.playerId } : { type: message.type, at: now };
-      await addCommand(deps, identity.gameId, command, client);
+      await addCommand(deps, identity.gameId, { ...message, at: now }, client);
       return;
     }
   }

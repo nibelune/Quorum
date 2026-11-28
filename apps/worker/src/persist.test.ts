@@ -45,8 +45,8 @@ async function playGame(): Promise<GameId> {
     { type: "start", at: T0 },
     { type: "answer", at: T0 + 2000, playerId: alice, questionId: question.id, choiceIndex: 0 },
     { type: "answer", at: T0 + 5000, playerId: carol, questionId: question.id, choiceIndex: 1 },
-    { type: "next", at: T0 + 6000 },
-    { type: "next", at: T0 + 7000 },
+    { type: "next", at: T0 + 6000, from: "reveal" },
+    { type: "next", at: T0 + 7000, from: "leaderboard" },
   ];
   let state = createGame("123456", [question], "teams", () => 0);
   const events: GameEvent[] = [];

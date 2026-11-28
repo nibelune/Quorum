@@ -29,6 +29,7 @@ import {
   playOrder,
   playOrderInTeams,
   playPoll,
+  next,
   playWordCloud,
   space,
   word,
@@ -39,7 +40,7 @@ const lobby = [join(alice, "Alice"), join(bob, "Bob")];
 const question = [...lobby, host("start")];
 // Alice répond juste et instantanément (1000 points), Bob se trompe.
 const reveal = [...question, answer(alice, 1), answer(bob, 0)];
-const leaderboard = [...reveal, host("next")];
+const leaderboard = [...reveal, next("reveal")];
 const ended = [...lobby, host("end")];
 
 function errorOf(commands: Command[], command: Command, replay: (...commands: Command[]) => Game = play) {
@@ -119,7 +120,7 @@ describe("answer", () => {
     { error: "already_answered", label: "une deuxième réponse", before: [...question, answer(alice, 1)], command: answer(alice, 0) },
     { error: "too_late", label: "une réponse après la tolérance", before: question, command: answer(alice, 1, deadline + GRACE_MS + 1) },
     { error: "too_late", label: "une réponse à une autre question", before: question, command: answer(alice, 1, T0, flatEarth.id) },
-    { error: "too_late", label: "une réponse après la clôture", before: [...question, host("next")], command: answer(alice, 1) },
+    { error: "too_late", label: "une réponse après la clôture", before: [...question, next("question")], command: answer(alice, 1) },
     { error: "invalid_message", label: "un choix absent de la question", before: question, command: answer(alice, 3) },
     { error: "kicked", label: "la réponse d'un joueur exclu", before: [...question, kick(alice)], command: answer(alice, 1) },
   ])("refuse $label ($error)", ({ error, before, command }) => {
@@ -161,7 +162,7 @@ describe("fin d'une question", () => {
   });
 
   test("une équipe qui n'a pas répondu n'a ni choix ni temps", () => {
-    const { events } = play(...question, answer(alice, 1), host("next"));
+    const { events } = play(...question, answer(alice, 1), next("question"));
     expect(events.at(-1)).toMatchObject({ results: { [soloTeam(bob)]: { points: 0, score: 0 } } });
     expect(events.at(-1)).not.toHaveProperty(["results", soloTeam(bob), "choiceIndex"]);
   });
@@ -170,7 +171,7 @@ describe("fin d'une question", () => {
     const start2 = T0 + 60_000;
     const { state } = play(
       ...leaderboard,
-      host("next", start2),
+      next("leaderboard", start2),
       answer(alice, 1, start2, flatEarth.id),
       answer(bob, 1, start2, flatEarth.id),
     );
@@ -180,7 +181,7 @@ describe("fin d'une question", () => {
 
 describe("next", () => {
   test("pendant une question, la clôt sans attendre", () => {
-    expect(play(...question, host("next")).events.at(-1)?.type).toBe("question_ended");
+    expect(play(...question, next("question")).events.at(-1)?.type).toBe("question_ended");
   });
 
   test("après la révélation, affiche le classement", () => {
@@ -197,7 +198,7 @@ describe("next", () => {
 
   test("après le classement, lance la question suivante", () => {
     const start2 = T0 + 60_000;
-    expect(play(...leaderboard, host("next", start2)).events.at(-1)).toMatchObject({
+    expect(play(...leaderboard, next("leaderboard", start2)).events.at(-1)).toMatchObject({
       type: "question_started",
       questionId: flatEarth.id,
       deadline: start2 + flatEarth.durationSec * 1000,
@@ -205,7 +206,7 @@ describe("next", () => {
   });
 
   test("après le classement de la dernière question, termine la partie avec le podium", () => {
-    const { state, events } = play(...leaderboard, host("next"), host("next"), host("next"), host("next"));
+    const { state, events } = play(...leaderboard, next("leaderboard"), next("question"), next("reveal"), next("leaderboard"));
     expect(state.current.phase).toBe("ended");
     expect(events.at(-1)).toMatchObject({ type: "game_ended", podium: [{ name: "Alice" }, { name: "Bob" }] });
   });
@@ -214,7 +215,16 @@ describe("next", () => {
     ["le lobby", lobby],
     ["une partie terminée", ended],
   ])("est refusé dans %s", (_, before) => {
-    expect(errorOf(before, host("next"))).toBe("wrong_phase");
+    expect(errorOf(before, next("question"))).toBe("wrong_phase");
+  });
+
+  test.each([
+    ["un double-clic sur « Suivant »", [...leaderboard, next("leaderboard")], next("leaderboard"), "question"],
+    ["« Arrêter la question » après la clôture par le chrono", [...question, host("tick", deadline + GRACE_MS + 1)], next("question"), "reveal"],
+  ])("ignore un next en retard : %s", (_, before, late, phase) => {
+    const { state } = play(...before);
+    expect(reduce(state, late)).toEqual({ ok: true, state, events: [] });
+    expect(state.current.phase).toBe(phase);
   });
 });
 
@@ -225,6 +235,15 @@ describe("kick", () => {
     expect(state.teams.map(({ name }) => name)).toEqual(["Bob"]);
     expect(state.current).toMatchObject({ phase: "question", answers: [] });
     expect(events.at(-1)).toEqual({ type: "player_left", seq: 4, playerId: alice });
+  });
+
+  test("clôt la question quand les équipes restantes ont toutes répondu", () => {
+    const { state, events } = play(...question, answer(alice, 1), kick(bob));
+    expect(state.current.phase).toBe("reveal");
+    expect(events.slice(-2)).toMatchObject([
+      { type: "player_left", seq: 4, playerId: bob },
+      { type: "question_ended", seq: 5, results: { [soloTeam(alice)]: { points: 1000 } } },
+    ]);
   });
 
   test("ignore un joueur déjà parti", () => {
@@ -357,6 +376,7 @@ describe("remise dans l'ordre", () => {
     ["un choix à la place d'un ordre", answer(alice, 0, T0, planets.id)],
     ["un ordre incomplet", order(alice, [0, 1, 2])],
     ["un élément placé deux fois", order(alice, [0, 0, 1, 2])],
+    ["un élément qui n'existe pas", order(alice, [0, 1, 2, 4])],
   ])("refuse %s", (_, command) => {
     expect(reduce(playOrder(...started).state, command)).toEqual({ ok: false, error: "invalid_message" });
   });

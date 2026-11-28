@@ -8,6 +8,7 @@ import {
   Question,
   QuestionId,
   ShownQuestion,
+  Step,
   Standing,
   Team as TeamRef,
   TeamChoice,
@@ -71,7 +72,7 @@ export const Command = z.discriminatedUnion("type", [
   z.object({ type: z.literal("word"), at: Timestamp, playerId: PlayerId, questionId: QuestionId, text: Word }),
   z.object({ type: z.literal("kick"), at: Timestamp, playerId: PlayerId }),
   z.object({ type: z.literal("start"), at: Timestamp }),
-  z.object({ type: z.literal("next"), at: Timestamp }),
+  z.object({ type: z.literal("next"), at: Timestamp, from: Step }),
   z.object({ type: z.literal("end"), at: Timestamp }),
   z.object({ type: z.literal("tick"), at: Timestamp }),
 ]);

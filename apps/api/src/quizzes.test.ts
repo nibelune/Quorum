@@ -1,4 +1,4 @@
-import { Quiz, type QuizInput, QuizSummary } from "@quorum/protocol";
+import { QuestionId, Quiz, type QuizInput, QuizSummary } from "@quorum/protocol";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { z } from "zod";
 import { signUp, testApp } from "./testing.ts";
@@ -11,6 +11,7 @@ beforeAll(async () => {
 afterAll(() => app.close());
 
 const capital = { kind: "choice" as const, text: "Quelle est la capitale de l'Australie ?", choices: ["Sydney", "Canberra"], correctIndex: 1, durationSec: 20 };
+const duplicateId = QuestionId.parse(crypto.randomUUID());
 const input = (title: string, questions: QuizInput["questions"] = [capital]): QuizInput => ({ title, questions });
 
 async function createQuiz(body: QuizInput, as = cookie) {
@@ -75,6 +76,7 @@ test.each([
   ["un titre vide", input("   ")],
   ["aucune question", input("Vide", [])],
   ["une bonne réponse hors des choix", input("Faux", [{ ...capital, correctIndex: 2 }])],
+  ["deux questions au même identifiant", input("Doublon", [capital, capital].map((question) => ({ ...question, id: duplicateId })))],
 ])("refuse un quiz avec %s", async (_, body) => {
   const response = await app.inject({ method: "POST", url: "/api/quizzes", headers: { cookie }, payload: body });
   expect(response.statusCode).toBe(400);

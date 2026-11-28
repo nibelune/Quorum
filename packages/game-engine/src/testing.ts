@@ -1,4 +1,4 @@
-import { type GameMode, MultipleChoiceQuestion, OrderQuestion, PlayerId, Question, QuestionId, type TeamChoice, TeamId } from "@quorum/protocol";
+import { type GameMode, MultipleChoiceQuestion, OrderQuestion, PlayerId, Question, QuestionId, type Step, type TeamChoice, TeamId } from "@quorum/protocol";
 import { reduce } from "./reduce.ts";
 import { type Command, createGame, type GameEvent, type GameState } from "./state.ts";
 
@@ -99,7 +99,8 @@ export const word = (playerId: PlayerId, text: string): Command => ({ type: "wor
 
 export const kick = (playerId: PlayerId): Command => ({ type: "kick", at: T0, playerId });
 
-export const host = (type: "start" | "next" | "end" | "tick", at = T0): Command => ({ type, at });
+export const host = (type: "start" | "end" | "tick", at = T0): Command => ({ type, at });
+export const next = (from: Step, at = T0): Command => ({ type: "next", at, from });
 
 export interface Game {
   state: GameState;

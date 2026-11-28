@@ -32,12 +32,18 @@ test("deux équipes jouent : seul le capitaine répond, et ses coéquipiers voie
     await expect(bob.getByText("Ton équipe est 1re")).toBeVisible();
   });
 
-  await test.step("question 2, puis le podium des équipes", async () => {
+  await test.step("question 2 : le téléphone d'Alice s'éteint, l'animateur l'exclut et Bob répond à sa place", async () => {
     await host.getByRole("button", { name: "Suivant" }).click();
+    await host.getByText("Joueurs", { exact: true }).click();
+    await host.getByRole("button", { name: "Exclure Alice" }).click();
+    await expect(alice.getByText("Tu as été exclu de la partie.")).toBeVisible();
     await answer([
-      [alice, "Faux"],
+      [bob, "Faux"],
       [chloe, "Vrai"],
     ]);
+  });
+
+  await test.step("le podium des équipes", async () => {
     await host.getByRole("button", { name: "Classement" }).click();
     await host.getByRole("button", { name: "Suivant" }).click();
     await expect(host.getByRole("heading", { name: "Podium" })).toBeVisible();

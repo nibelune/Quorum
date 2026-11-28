@@ -49,7 +49,8 @@ export const PollQuestion = z.object({ kind: z.literal("poll"), ...common, choic
 
 // Une suite de positions dans `choices`, du premier élément au dernier.
 export const Order = z.array(ChoiceIndex).min(3).max(MAX_CHOICES);
-const isOrderOf = (order: number[], choices: string[]) =>
+// L'ordre de tous les éléments, chacun une fois.
+export const isOrderOf = (order: number[], choices: string[]) =>
   order.length === choices.length && choices.every((_, index) => order.includes(index));
 
 // Une remise dans l'ordre : `correctOrder` est l'ordre attendu. L'auteur saisit les éléments dans cet ordre,

@@ -33,7 +33,12 @@ export const QuizInput = z.object({
       ]),
     )
     .min(1)
-    .max(100),
+    .max(100)
+    // Un quiz importé pourrait répéter un identifiant : les résultats d'une partie en dépendent.
+    .refine((questions) => {
+      const ids = questions.flatMap(({ id }) => (id ? [id] : []));
+      return new Set(ids).size === ids.length;
+    }),
 });
 export type QuizInput = z.infer<typeof QuizInput>;
 

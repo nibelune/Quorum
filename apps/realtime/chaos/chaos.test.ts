@@ -155,14 +155,14 @@ test("la partie se termine normalement quand on tue son coordinateur en pleine q
   await host.receive("question_ended");
   expect(await coordinatorOf(gameId)).not.toBe(coordinator);
 
-  host.send({ type: "next" });
+  host.send({ type: "next", from: "reveal" });
   await host.receive("leaderboard");
-  host.send({ type: "next" });
+  host.send({ type: "next", from: "leaderboard" });
   for (const player of players) await player.receive("question_started");
   for (const player of players) player.send({ type: "answer", questionId: second.id, choiceIndex: 1 });
   await host.receive("question_ended");
-  host.send({ type: "next" });
+  host.send({ type: "next", from: "reveal" });
   await host.receive("leaderboard");
-  host.send({ type: "next" });
+  host.send({ type: "next", from: "leaderboard" });
   expect((await host.receive("game_ended")).podium).toHaveLength(3);
 });

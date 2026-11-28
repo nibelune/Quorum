@@ -118,6 +118,15 @@ describe("join", () => {
     expect(await client.receive("error")).toEqual({ type: "error", code: "rate_limited" });
   });
 
+  test("des recherches simultanées depuis une même IP ne dépassent pas la limite", async () => {
+    const ip = { "x-real-ip": `10.2.0.${String(Math.floor(Math.random() * 250))}` };
+    const clients = await Promise.all(Array.from({ length: 15 }, () => connect(node.url, ip)));
+    for (const client of clients) client.send({ type: "hello", protocolVersion: PROTOCOL_VERSION });
+    for (const client of clients) client.send({ type: "lookup", pin: "999999" });
+    const codes = await Promise.all(clients.map(async (client) => (await client.receive("error")).code));
+    expect(codes.filter((code) => code === "rate_limited")).toHaveLength(5);
+  });
+
   test("toute une salle derrière une même IP peut rejoindre", async () => {
     const { pin } = await createTestGame(node.redis);
     const ip = { "x-real-ip": `10.1.0.${String(Math.floor(Math.random() * 250))}` };
@@ -159,9 +168,9 @@ describe("partie", () => {
     expect(ended.you?.points).toBeGreaterThan(500);
     await host.receive("question_ended");
 
-    host.send({ type: "next" });
+    host.send({ type: "next", from: "reveal" });
     expect((await player.receive("leaderboard")).you).toMatchObject({ rank: 1 });
-    host.send({ type: "next" });
+    host.send({ type: "next", from: "leaderboard" });
     expect((await host.receive("game_ended")).podium).toEqual([{ name: "Alice", score: ended.you?.score }]);
 
     // Chaque fin de question est archivée, et la tâche porte l'identifiant de la partie.

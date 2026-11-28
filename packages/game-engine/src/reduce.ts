@@ -1,4 +1,4 @@
-import { type ErrorCode, type Question, type TeamId, Word } from "@quorum/protocol";
+import { type ErrorCode, isOrderOf, type Question, type Step, type TeamId, Word } from "@quorum/protocol";
 import {
   captainOf,
   correctIndexOf,
@@ -47,7 +47,9 @@ export function reduce(state: GameState, command: Command): ReduceResult {
       return emit({ ...state, current: { ...current, lastAnswerCount: count } }, { type: "answer_count", count });
     }
     case "next":
-      return next(state, command.at);
+      if (current.phase === "lobby" || current.phase === "ended") return rejected("wrong_phase");
+      // Un `next` en retard (double-clic, ou question déjà close par le chrono) ne fait pas sauter une étape.
+      return command.from === current.phase ? next(state, current, command.at) : withoutEvent(state);
     case "kick":
       return kick(state, command);
     case "end":
@@ -112,11 +114,7 @@ function given(question: Question, command: AnswerCommand) {
         ? { choiceIndex: command.choiceIndex }
         : null;
     case "order":
-      return question.kind === "order" &&
-        command.order.length === question.choices.length &&
-        new Set(command.order).size === command.order.length
-        ? { order: command.order }
-        : null;
+      return question.kind === "order" && isOrderOf(command.order, question.choices) ? { order: command.order } : null;
     // La normalisation peut allonger un mot (« İ » devient « i̇ ») : il doit rester un mot valide.
     case "word": {
       const text = normalizeWord(command.text);
@@ -167,14 +165,17 @@ function kick(state: GameState, command: Extract<Command, { type: "kick" }>): Re
         : current,
   };
   // La réponse d'un capitaine exclu part avec lui : son successeur, le membre arrivé le plus tôt, répond à sa place.
-  if (successor && captainOf(state, teamId)?.playerId === playerId) {
-    return emit(kicked, { type: "player_left", playerId }, { type: "captain_changed", teamId, captain: successor.nickname });
-  }
-  return emit(kicked, { type: "player_left", playerId });
+  const left =
+    successor && captainOf(state, teamId)?.playerId === playerId
+      ? emit(kicked, { type: "player_left", playerId }, { type: "captain_changed", teamId, captain: successor.nickname })
+      : emit(kicked, { type: "player_left", playerId });
+  // Les équipes restantes ont toutes répondu : inutile d'attendre la fin du chrono, comme après une dernière réponse.
+  if (!left.ok || left.state.current.phase !== "question" || left.state.current.answers.length < left.state.teams.length) return left;
+  const ended = endQuestion(left.state, left.state.current);
+  return ended.ok ? { ...ended, events: [...left.events, ...ended.events] } : ended;
 }
 
-function next(state: GameState, at: number): ReduceResult {
-  const { current } = state;
+function next(state: GameState, current: Extract<GameState["current"], { phase: Step }>, at: number): ReduceResult {
   switch (current.phase) {
     case "question":
       return endQuestion(state, current);
@@ -191,9 +192,6 @@ function next(state: GameState, at: number): ReduceResult {
       );
     case "leaderboard":
       return current.index + 1 < state.questions.length ? startQuestion(state, current.index + 1, at) : endGame(state);
-    case "lobby":
-    case "ended":
-      return rejected("wrong_phase");
   }
 }
 

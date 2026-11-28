@@ -13,6 +13,7 @@ import {
   host,
   join,
   joinTeam,
+  next,
   play,
   playTeams,
   red,
@@ -146,7 +147,7 @@ describe("snapshot", () => {
   });
 
   test("pendant le classement, donne à chaque joueur son rang", () => {
-    const { state } = play(...question, answer(bob, 0), host("next"));
+    const { state } = play(...question, answer(bob, 0), next("reveal"));
     expect(snapshot(state, toPlayer(bob))).toMatchObject({
       view: { stage: { phase: "leaderboard", top: [{ name: "Alice" }, { name: "Bob" }], you: { rank: 2, score: 0 } } },
     });

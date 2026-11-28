@@ -69,6 +69,40 @@
     <p class="notice">Connexion…</p>
   {:else}
     {@const stage = view.stage}
+    {#snippet chip(player: { playerId: PlayerId; nickname: string }, captain = false)}
+      <li>
+        {player.nickname}{#if captain}&nbsp;(capitaine){/if}
+        <button
+          class="kick"
+          aria-label="Exclure {player.nickname}"
+          onclick={() => {
+            kick(player.playerId);
+          }}>✕</button
+        >
+      </li>
+    {/snippet}
+    {#snippet roster()}
+      {#if view.mode === "teams"}
+        <h2>{plural(teams.length, "équipe")} · {plural(view.players.length, "joueur")}</h2>
+        {#each teams as { team, members } (team.teamId)}
+          <section class="team" aria-label={team.name}>
+            <h3>{team.name}</h3>
+            <ul>
+              {#each members as player, index (player.playerId)}
+                {@render chip(player, index === 0)}
+              {/each}
+            </ul>
+          </section>
+        {/each}
+      {:else}
+        <h2>{plural(view.players.length, "joueur")}</h2>
+        <ul>
+          {#each view.players as player (player.playerId)}
+            {@render chip(player)}
+          {/each}
+        </ul>
+      {/if}
+    {/snippet}
     {#if game?.status === "reconnecting"}<p class="banner" role="status">Connexion perdue, reconnexion…</p>{/if}
     {#if stage.phase === "lobby"}
       <section class="lobby">
@@ -82,38 +116,7 @@
           {/await}
         </div>
         <div class="players">
-          {#snippet chip(player: { playerId: PlayerId; nickname: string }, captain = false)}
-            <li>
-              {player.nickname}{#if captain}&nbsp;(capitaine){/if}
-              <button
-                class="kick"
-                aria-label="Exclure {player.nickname}"
-                onclick={() => {
-                  kick(player.playerId);
-                }}>✕</button
-              >
-            </li>
-          {/snippet}
-          {#if view.mode === "teams"}
-            <h2>{plural(teams.length, "équipe")} · {plural(view.players.length, "joueur")}</h2>
-            {#each teams as { team, members } (team.teamId)}
-              <section class="team" aria-label={team.name}>
-                <h3>{team.name}</h3>
-                <ul>
-                  {#each members as player, index (player.playerId)}
-                    {@render chip(player, index === 0)}
-                  {/each}
-                </ul>
-              </section>
-            {/each}
-          {:else}
-            <h2>{plural(view.players.length, "joueur")}</h2>
-            <ul>
-              {#each view.players as player (player.playerId)}
-                {@render chip(player)}
-              {/each}
-            </ul>
-          {/if}
+          {@render roster()}
           <button
             class="primary big"
             disabled={view.players.length === 0 || game?.status !== "open"}
@@ -141,7 +144,7 @@
               <button
                 disabled={game?.status !== "open"}
                 onclick={() => {
-                  send({ type: "next" });
+                  send({ type: "next", from: "question" });
                 }}>Arrêter la question</button
               >
             {:else}
@@ -149,7 +152,7 @@
                 class="primary big"
                 disabled={game?.status !== "open"}
                 onclick={() => {
-                  send({ type: "next" });
+                  send({ type: "next", from: "reveal" });
                 }}>Classement</button
               >
             {/if}
@@ -203,7 +206,7 @@
           class="primary big"
           disabled={game?.status !== "open"}
           onclick={() => {
-            send({ type: "next" });
+            send({ type: "next", from: "leaderboard" });
           }}>Suivant</button
         >
       </section>
@@ -217,7 +220,18 @@
     {/if}
 
     {#if game?.error}<p class="error" role="alert">{errorMessage(game.error)}</p>{/if}
-    {#if stage.phase !== "ended"}<button class="end" onclick={end}>Terminer la partie</button>{/if}
+    {#if stage.phase !== "ended"}
+      <div class="controls">
+        <!-- Pendant la partie, un joueur dont le téléphone s'est éteint peut être exclu : en équipes, son successeur répond. -->
+        {#if stage.phase !== "lobby"}
+          <details class="players">
+            <summary>Joueurs</summary>
+            {@render roster()}
+          </details>
+        {/if}
+        <button class="end" onclick={end}>Terminer la partie</button>
+      </div>
+    {/if}
   {/if}
 </main>
 
@@ -478,8 +492,27 @@
     color: var(--ink);
   }
 
+  .controls {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  details {
+    flex: 1;
+  }
+
+  summary {
+    cursor: pointer;
+    opacity: 0.7;
+  }
+
+  details h2 {
+    font-size: 1em;
+  }
+
   .end {
-    align-self: flex-end;
+    margin-left: auto;
     border-color: transparent;
     background: transparent;
     color: inherit;
