@@ -1,6 +1,6 @@
 # Architecture de Quorum
 
-Ce document décrit le *comment*. Le *pourquoi* des choix est dans `docs/adr/`.
+Ce document décrit le *comment*. Le *pourquoi* des choix est dans `docs/adr/`. Les schémas (Mermaid) sont dans `docs/diagrammes/`.
 
 ## Vue d'ensemble
 
@@ -35,7 +35,7 @@ Phases : `lobby` -> `question` -> `reveal` -> `leaderboard` -> (question suivant
 - Pendant une question, l'écran projeté consacre ses deux tiers du haut à l'énoncé, posé sur l'image, et son tiers du bas aux réponses, en 2 × 2. Les téléphones reprennent une grille 2 × 2, sans l'image.
 - L'animateur crée une partie depuis le dashboard et choisit le mode : `solo` ou `teams`. Un PIN à 6 chiffres et un QR code s'affichent sur l'écran projeté.
 - Les joueurs rejoignent avec un pseudo (1 à 20 caractères, unique dans la partie sans tenir compte de la casse). On peut rejoindre jusqu'à la fin de la partie : un retardataire commence à 0 point.
-- L'animateur peut exclure un joueur : celui-ci est prévenu (`error { code: "kicked" }`) et ne peut plus répondre.
+- L'animateur peut exclure un joueur : celui-ci est prévenu (`error { code: "kicked" }`) et ne peut plus répondre. Un joueur peut aussi quitter la partie de lui-même, après confirmation sur son téléphone (`leave`) : il en est retiré comme s'il était exclu, et son téléphone oublie la partie.
 - Pendant `question`, chaque joueur répond une seule fois. Une réponse compte si elle est reçue avant `deadline + GRACE_MS` (250 ms de tolérance réseau). La question se termine à ce moment-là, dès que tous les joueurs ont répondu, ou quand l'animateur passe à la suite.
 - Pendant `reveal`, on affiche la bonne réponse et la répartition des votes. La bonne réponse n'est **jamais** envoyée avant.
 - Pendant `leaderboard`, on affiche les 10 premiers ; chaque joueur voit aussi son rang sur son téléphone.
@@ -50,7 +50,7 @@ Pensé pour les soirées en bar : une équipe par table, qui discute avant de r�
 - En rejoignant, le joueur crée une équipe (nom de 1 à 24 caractères, unique dans la partie) ou rejoint une équipe existante. Il ne peut plus en changer ensuite. Après le lancement de la partie, on ne peut plus créer d'équipe, seulement en rejoindre une.
 - Le créateur de l'équipe en est le **capitaine**. Lui seul envoie la réponse de l'équipe ; une réponse envoyée par un autre membre est refusée (`not_captain`).
 - Dès que le capitaine a répondu, ses coéquipiers voient son choix sur leur téléphone (`team_answer_locked`). Les autres équipes ne le voient pas.
-- Si le capitaine est exclu, le membre arrivé le plus tôt devient capitaine (`captain_changed`) ; la réponse de l'exclu part avec lui, et son successeur peut répondre. Un joueur ne quitte jamais une partie de lui-même : si le téléphone du capitaine s'éteint, l'animateur l'exclut. Une équipe vide disparaît.
+- Si le capitaine est exclu ou quitte la partie, le membre arrivé le plus tôt devient capitaine (`captain_changed`) ; la réponse du partant part avec lui, et son successeur peut répondre. Si le téléphone du capitaine s'éteint sans qu'il ait quitté la partie, il reste capitaine : l'animateur l'exclut pour que son équipe puisse répondre. Une équipe vide disparaît.
 - Le score se calcule comme en solo, sur la réponse et le temps de réponse du capitaine, et il est attribué à l'équipe. Le classement et le podium sont ceux des équipes.
 - Une table avec un seul téléphone forme simplement une équipe d'un membre.
 
@@ -81,8 +81,8 @@ Messages JSON validés par zod, union discriminée sur `type`. Taille maximale :
 
 **Client -> serveur**
 - Tous : `hello { protocolVersion, token?, lastSeq? }` (premier message de chaque connexion), `ping { t }`
-- Joueur : `lookup { pin }` (avant de rejoindre : récupère le mode et la liste des équipes), puis `join { nickname, team? }` dans la partie trouvée, avec `team` = `{ create: name }` ou `{ join: teamId }` en mode équipes, `answer { questionId, choiceIndex }` ou, pour une remise dans l'ordre, `order { questionId, order }`, ou, pour un nuage de mots, `word { questionId, text }`
-- Animateur : `start`, `next`, `kick { playerId }`, `end`
+- Joueur : `lookup { pin }` (avant de rejoindre : récupère le mode et la liste des équipes), puis `join { nickname, team? }` dans la partie trouvée, avec `team` = `{ create: name }` ou `{ join: teamId }` en mode équipes, `answer { questionId, choiceIndex }` ou, pour une remise dans l'ordre, `order { questionId, order }`, ou, pour un nuage de mots, `word { questionId, text }`, et `leave` pour quitter la partie (traité comme un `kick` de soi-même)
+- Animateur : `start`, `next { from }` (l'étape à faire avancer : un `next` en retard, après un double-clic, ne fait pas sauter la suivante), `kick { playerId }`, `end`
 
 **Serveur -> client**
 - Issus du flux d'événements, avec `seq` : `player_joined { playerId, nickname, team }` (animateur), `team_created { team }` (visiteurs, en mode équipes), `player_left`, `captain_changed { captain }` et `team_answer_locked { choiceIndex?, order?, text? }` (équipe concernée uniquement), `question_started { questionId, kind, text, choices, imageUrl?, deadline }`, `answer_count` (animateur), `question_ended { questionId, correctIndex?, correctOrder?, distribution, words?, you? }` (la bonne réponse d'un QCM, l'ordre attendu d'une remise dans l'ordre, les mots les plus donnés d'un nuage de mots), `leaderboard { top, you? }`, `game_ended { podium }`. `you`, `top` et `podium` portent sur les équipes (en solo, celles d'un membre) : une ligne de classement est `{ name, score }`.
