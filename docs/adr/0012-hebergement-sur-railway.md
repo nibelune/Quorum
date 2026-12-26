@@ -13,7 +13,7 @@ Quorum est hébergé sur Railway. L'infrastructure de production est décrite da
 
 - Chaque app est construite depuis son Dockerfile (`apps/*/Dockerfile`, `docker/caddy.Dockerfile`) et redéployée à chaque push sur `main`, une fois la CI verte, si ses sources ont changé.
 - Caddy reste le seul service public. Railway ne route pas par chemin, et ses sous-domaines (`*.up.railway.app`) sont sur la Public Suffix List : le cookie de session impose une origine unique pour `/api`, `/ws` et le web. Le point d'entrée de Railway termine le HTTPS devant Caddy.
-- `realtime` tourne en 3 répliques. Railway ne répartit pas le trafic privé, mais son DNS interne renvoie toutes les répliques : Caddy les trouve avec ses upstreams dynamiques, comme en dev (ADR 0008).
+- `realtime` tourne en une seule réplique pour l'instant (3 à la mise en ligne, réduit le 2026-12-26). Le dev et la CI en gardent 3 : le fonctionnement multi-serveurs reste testé par `make chaos`. Pour en remettre, il suffit de changer `replicas` : Railway ne répartit pas le trafic privé, mais son DNS interne renvoie toutes les répliques, et Caddy les trouve avec ses upstreams dynamiques, comme en dev (ADR 0008).
 - Postgres et Redis tournent à partir des images `postgres:17` et `redis:7.4`, avec des volumes : les mêmes versions qu'en dev et en CI (ADR 0006).
 - La migration est la commande de pré-déploiement de `api` : si elle échoue, le déploiement s'arrête.
 - L'IP du client vient de `X-Real-IP`, que le point d'entrée de Railway écrase à chaque requête et que Caddy transmet à `api` et `realtime`.
@@ -32,4 +32,5 @@ Quorum est hébergé sur Railway. L'infrastructure de production est décrite da
 - En production, Better Auth limite les inscriptions et connexions par IP (par exemple 3 inscriptions par 10 secondes).
 - Railway injecte `PORT` et y adresse ses healthchecks : chaque app le fixe au port sur lequel elle écoute (3000).
 - Le domaine public est `quorum-live.up.railway.app` (`quorum.up.railway.app` était déjà pris).
-- Le coût dépend de l'usage : 8 conteneurs, dont 3 répliques de `realtime`.
+- Le coût dépend de l'usage : 7 conteneurs.
+- Avec une seule réplique de `realtime`, aucun autre nœud ne prend le relais si elle tombe : les parties en cours attendent son redémarrage, puis reprennent depuis l'état gardé dans Redis.

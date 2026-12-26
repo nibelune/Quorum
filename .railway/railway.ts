@@ -26,11 +26,15 @@ const S3 = {
 // Région et taille fixées par Railway à la création : les reprendre ici évite qu'un plan tente de les réduire.
 const VOLUME = { region: "europe-west4-drams3a", sizeMB: 5000 };
 
+// Mise en veille sans trafic, pour réduire le coût. Le worker reste éveillé pour ses tâches.
+const SLEEP = { sleepApplication: true };
+
 export default defineRailway(() => {
   const postgresData = volume("postgres-data", VOLUME);
   const postgres = service("postgres", {
     source: image("postgres:17"),
     volumeMounts: { "/var/lib/postgresql/data": postgresData },
+    deploy: SLEEP,
     env: {
       POSTGRES_USER: "quorum",
       POSTGRES_DB: "quorum",
@@ -53,6 +57,7 @@ export default defineRailway(() => {
     ...fromRepo("apps/api/Dockerfile", ["apps/api/**", "packages/**", "pnpm-lock.yaml"]),
     preDeploy: "node /app/packages/db/src/migrate.ts",
     healthcheck: "/api/health",
+    deploy: SLEEP,
     env: {
       PORT,
       DATABASE_URL: "postgres://quorum:${{postgres.POSTGRES_PASSWORD}}@${{postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/quorum",
@@ -67,9 +72,10 @@ export default defineRailway(() => {
   // Arrêt progressif : SIGTERM, leases relâchés, sockets fermées en 1012, avant l'arrêt forcé.
   const realtime = service("realtime", {
     ...fromRepo("apps/realtime/Dockerfile", ["apps/realtime/**", "packages/**", "pnpm-lock.yaml"]),
-    replicas: 3,
+    // Une seule instance pour l'instant ; le Compose en garde trois, que `make chaos` met à l'épreuve (ADR 0012).
+    replicas: 1,
     healthcheck: "/health",
-    deploy: { drainingSeconds: 10 },
+    deploy: { drainingSeconds: 10, ...SLEEP },
     env: { PORT, REDIS_URL, PUBLIC_ORIGIN, SESSION_SECRET: api.env.SESSION_SECRET },
   });
 
@@ -82,12 +88,14 @@ export default defineRailway(() => {
   const web = service("web", {
     ...fromRepo("apps/web/Dockerfile", ["apps/web/**", "packages/protocol/**", "pnpm-lock.yaml"]),
     healthcheck: "/",
+    deploy: SLEEP,
     env: { PORT, PUBLIC_ORIGIN },
   });
 
   // Seul service public : il route /api, /ws et le web sur une même origine (cookie de session).
   const caddy = service("caddy", {
     ...fromRepo("docker/caddy.Dockerfile", ["docker/**"]),
+    deploy: SLEEP,
     env: {
       PORT: "8080",
       API_UPSTREAM: "${{api.RAILWAY_PRIVATE_DOMAIN}}:3000",

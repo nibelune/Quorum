@@ -66,11 +66,7 @@ flowchart LR
         caddy["caddy<br/>seul service public"]
         web["web"]
         api["api<br/>preDeploy : migrations"]
-        subgraph realtime["realtime : 3 répliques, drainingSeconds 10"]
-            rt1["nœud 1"]
-            rt2["nœud 2"]
-            rt3["nœud 3"]
-        end
+        realtime["realtime<br/>1 réplique, drainingSeconds 10"]
         worker["worker<br/>sans port ni domaine"]
         redis[("redis 7.4<br/>volume redis-data")]
         pg[("postgres 17<br/>volume postgres-data")]
