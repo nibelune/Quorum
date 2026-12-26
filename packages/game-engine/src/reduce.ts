@@ -11,6 +11,7 @@ import {
   questionAt,
   rankOf,
   shownQuestion,
+  shownWords,
   teamRef,
   top,
   wordsOf,
@@ -52,6 +53,13 @@ export function reduce(state: GameState, command: Command): ReduceResult {
       return command.from === current.phase ? next(state, current, command.at) : withoutEvent(state);
     case "kick":
       return kick(state, command);
+    case "hide_word": {
+      if (current.phase !== "reveal") return withoutEvent(state);
+      const { text } = command;
+      const shown = shownWords(questionAt(state, current.index), current)?.some((word) => word.text === text);
+      if (!shown) return withoutEvent(state);
+      return emit({ ...state, current: { ...current, hiddenWords: [...current.hiddenWords, text] } }, { type: "word_hidden", text });
+    }
     case "end":
       if (current.phase === "ended") return rejected("wrong_phase");
       return endGame(state);
@@ -222,7 +230,7 @@ function endQuestion(state: GameState, round: QuestionRound): ReduceResult {
     {
       ...state,
       teams: scored.map(({ team }) => team),
-      current: { phase: "reveal", index: round.index, startedAt: round.startedAt, answers: round.answers },
+      current: { phase: "reveal", index: round.index, startedAt: round.startedAt, answers: round.answers, hiddenWords: [] },
     },
     {
       type: "question_ended",

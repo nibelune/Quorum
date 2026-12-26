@@ -20,11 +20,11 @@ interface Options {
   onSnapshot?: (game: GameConnection, view: View) => void;
   onWelcome?: (token: string) => void;
   onError?: (code: ErrorCode) => void;
-  // Écran projeté : redemande un jeton animateur à l'API quand le sien a expiré.
+  // Écran public : redemande un jeton animateur à l'API quand le sien a expiré.
   refreshToken?: () => Promise<string>;
 }
 
-// Connexion de jeu partagée par l'écran projeté et l'app joueur. Après une coupure, elle se reconnecte
+// Connexion de jeu partagée par l'écran public, la télécommande et l'app joueur. Après une coupure, elle se reconnecte
 // (n'importe quel nœud fait l'affaire) et reprend là où elle en était grâce à `lastSeq`.
 export class GameConnection {
   view: View | null = $state.raw(null);

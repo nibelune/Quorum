@@ -11,7 +11,7 @@ Ici, le nœud 2 coordonne la partie : il lit le stream des commandes, que les tr
 flowchart TB
     subgraph clients["Clients d'une même partie"]
         direction LR
-        e["Écran projeté"]
+        e["Écran public"]
         j1["Joueur 1"]
         j2["Joueur 2"]
         j3["Joueur 3"]
@@ -202,13 +202,13 @@ sequenceDiagram
 
 ## Jeton animateur expiré
 
-Le jeton animateur vit 15 minutes. À une reconnexion, l'écran projeté en redemande un à l'API, authentifié par la session de l'animateur.
+Le jeton animateur vit 15 minutes. À une reconnexion, l'écran public en redemande un à l'API, authentifié par la session de l'animateur. La télécommande n'a pas de session : son jeton vit 12 h et n'est pas renouvelé (ADR 0016).
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"background": "#ffffff", "primaryColor": "#ddf4ff", "primaryTextColor": "#1f2328", "primaryBorderColor": "#0550ae", "secondaryColor": "#f6f8fa", "tertiaryColor": "#ffffff", "lineColor": "#6e7781", "textColor": "#6e7781", "classText": "#1f2328", "nodeTextColor": "#1f2328", "edgeLabelBackground": "#f6f8fa", "clusterBkg": "#f6f8fa", "clusterBorder": "#8c959f", "titleColor": "#1f2328", "actorLineColor": "#6e7781", "signalColor": "#6e7781", "signalTextColor": "#1f2328", "labelBoxBkgColor": "#ddf4ff", "labelBoxBorderColor": "#6e7781", "labelTextColor": "#1f2328", "loopTextColor": "#1f2328", "noteBkgColor": "#fff8c5", "noteBorderColor": "#d4a72c", "noteTextColor": "#1f2328", "sequenceNumberColor": "#ffffff", "transitionColor": "#6e7781", "transitionLabelColor": "#1f2328", "specialStateColor": "#6e7781", "attributeBackgroundColorOdd": "#ffffff", "attributeBackgroundColorEven": "#f6f8fa"}}}%%
 sequenceDiagram
     autonumber
-    participant E as Écran projeté
+    participant E as Écran public
     participant N as Nœud realtime
     participant API as api
 

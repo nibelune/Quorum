@@ -37,21 +37,21 @@
 
 <style>
   ul {
-    display: grid;
-    gap: 1rem;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
 
   a {
     display: grid;
-    gap: 0.3rem;
-    border-radius: var(--radius);
-    padding: 1.25rem;
-    background: var(--surface);
-    color: inherit;
+    gap: 0.2rem;
+    border-top: 2px solid var(--ink);
+    padding: 1rem 0 1.4rem;
     text-decoration: none;
-    box-shadow: var(--shadow);
+  }
+
+  strong {
+    font-size: 1.35rem;
   }
 
   a:hover strong {
@@ -60,6 +60,7 @@
 
   span,
   .empty {
+    font-weight: 400;
     color: var(--ink-muted);
   }
 </style>

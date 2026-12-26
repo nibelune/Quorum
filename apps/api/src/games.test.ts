@@ -70,16 +70,19 @@ test("refuse de lancer le quiz d'un autre animateur", async () => {
   expect((await createGame(await signUp(app))).statusCode).toBe(404);
 });
 
-test("délivre au propriétaire de la partie un jeton animateur", async () => {
+test.each([
+  ["host-token", 14 * 60_000],
+  ["remote-token", 11 * 3_600_000],
+])("délivre au propriétaire de la partie un jeton animateur (%s)", async (route, stillValidAfter) => {
   const { gameId } = CreatedGame.parse((await createGame()).json());
-  const response = await app.inject({ method: "POST", url: `/api/games/${gameId}/host-token`, headers: { cookie } });
+  const response = await app.inject({ method: "POST", url: `/api/games/${gameId}/${route}`, headers: { cookie } });
   const { token } = HostToken.parse(response.json());
-  expect(verifyToken(token, TEST_SECRET, Date.now())).toMatchObject({ role: "host", gameId });
+  expect(verifyToken(token, TEST_SECRET, Date.now() + stillValidAfter)).toMatchObject({ role: "host", gameId });
 });
 
-test("refuse le jeton animateur à un autre animateur", async () => {
+test.each(["host-token", "remote-token"])("refuse le jeton animateur à un autre animateur (%s)", async (route) => {
   const { gameId } = CreatedGame.parse((await createGame()).json());
   const other = await signUp(app);
-  const response = await app.inject({ method: "POST", url: `/api/games/${gameId}/host-token`, headers: { cookie: other } });
+  const response = await app.inject({ method: "POST", url: `/api/games/${gameId}/${route}`, headers: { cookie: other } });
   expect(response.statusCode).toBe(404);
 });

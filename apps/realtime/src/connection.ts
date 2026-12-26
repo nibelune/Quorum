@@ -177,7 +177,8 @@ async function handleMessage(node: Node, client: Client, data: RawData): Promise
     case "start":
     case "next":
     case "end":
-    case "kick": {
+    case "kick":
+    case "hide_word": {
       if (identity?.role !== "host") {
         fail(client, "forbidden");
         return;

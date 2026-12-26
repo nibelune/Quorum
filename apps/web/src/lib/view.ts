@@ -8,7 +8,7 @@ export interface ViewState {
   seq: number;
 }
 
-// Les joueurs de l'écran projeté, par équipe : chaque équipe garde ses membres dans l'ordre d'arrivée, le premier est
+// Les joueurs de la télécommande, par équipe : chaque équipe garde ses membres dans l'ordre d'arrivée, le premier est
 // le capitaine. Une équipe sans membre n'apparaît pas.
 export function byTeam(players: HostPlayer[]): { team: Team; members: HostPlayer[] }[] {
   const teams = new Map<TeamId, { team: Team; members: HostPlayer[] }>();
@@ -81,6 +81,9 @@ export function reduceView(state: ViewState, message: ServerMessage): ViewState 
       const reveal: Stage = { phase: "reveal", question: stage.question, correctIndex, correctOrder, distribution, words, you };
       return { seq, view: { ...view, stage: reveal } };
     }
+    case "word_hidden":
+      if (stage.phase !== "reveal") return { seq, view };
+      return { seq, view: { ...view, stage: { ...stage, words: stage.words?.filter(({ text }) => text !== message.text) } } };
     case "leaderboard":
       return { seq, view: { ...view, stage: { phase: "leaderboard", top: message.top, you: message.you } } };
     case "game_ended":

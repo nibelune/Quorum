@@ -31,7 +31,7 @@ export function imageUploadRoutes(app: FastifyInstance, { db, storage }: Deps): 
   );
 }
 
-// Lecture publique : le nom d'une image est imprévisible, et l'écran projeté n'a pas de session.
+// Lecture publique : le nom d'une image est imprévisible, et l'écran public n'a pas de session.
 export function imageRoutes(app: FastifyInstance, { storage }: Deps): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
 

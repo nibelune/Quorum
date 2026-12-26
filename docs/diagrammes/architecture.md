@@ -10,7 +10,8 @@ flowchart TB
     subgraph navigateurs["Navigateurs (SPA SvelteKit, ADR 0011)"]
         direction LR
         joueur["Téléphone du joueur<br/>/play"]
-        ecran["Écran projeté<br/>/host/:gameId"]
+        ecran["Écran public<br/>/host/:gameId"]
+        remote["Télécommande de l'animateur<br/>/remote"]
         dash["Dashboard animateur<br/>/dashboard"]
     end
 

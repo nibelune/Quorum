@@ -5,7 +5,7 @@ Ce document décrit le *comment*. Le *pourquoi* des choix est dans `docs/adr/`. 
 ## Vue d'ensemble
 
 ```
-   Téléphones des joueurs / écran projeté / dashboard
+   Joueurs / écran public / télécommande / dashboard
                         │ HTTPS + WebSocket
                    ┌────┴────┐
                    │  Caddy  │   seul point d'entrée, pas de sticky sessions
@@ -30,10 +30,11 @@ Ce document décrit le *comment*. Le *pourquoi* des choix est dans `docs/adr/`. 
 
 Phases : `lobby` -> `question` -> `reveal` -> `leaderboard` -> (question suivante ou) `ended`
 
-- Une question a un type (ADR 0015), un énoncé (300 caractères max), une durée de 5 à 300 s et, au besoin, une image (JPEG, PNG ou WebP, 2 Mo max, ADR 0013). Un QCM (`choice`) a 2 à 4 choix (120 caractères max) et une seule bonne réponse ; une question vrai/faux est un QCM à deux choix. Un sondage (`poll`) a des choix sans bonne réponse et ne rapporte aucun point. Une remise dans l'ordre (`order`) a 3 ou 4 éléments, saisis dans l'ordre attendu (`correctOrder`) et mélangés à chaque partie : seul l'ordre exact rapporte des points, avec la même formule de temps. Un nuage de mots (`wordcloud`) attend un mot ou une courte expression (20 caractères max), normalisé par le moteur (casse, espaces) ; il ne rapporte aucun point, et l'écran projeté affiche les mots les plus donnés, que l'animateur peut masquer d'un clic sur cet écran.
+- Une question a un type (ADR 0015), un énoncé (300 caractères max), une durée de 5 à 300 s et, au besoin, une image (JPEG, PNG ou WebP, 2 Mo max, ADR 0013). Un QCM (`choice`) a 2 à 4 choix (120 caractères max) et une seule bonne réponse ; une question vrai/faux est un QCM à deux choix. Un sondage (`poll`) a des choix sans bonne réponse et ne rapporte aucun point. Une remise dans l'ordre (`order`) a 3 ou 4 éléments, saisis dans l'ordre attendu (`correctOrder`) et mélangés à chaque partie : seul l'ordre exact rapporte des points, avec la même formule de temps. Un nuage de mots (`wordcloud`) attend un mot ou une courte expression (20 caractères max), normalisé par le moteur (casse, espaces) ; il ne rapporte aucun point, et l'écran public affiche les mots les plus donnés, que l'animateur peut masquer depuis sa télécommande (`hide_word`).
 - Les choix de chaque question sont mélangés une fois, à la création de la partie : l'ordre de l'auteur ne se retrouve pas à l'écran. Chaque téléphone les présente en plus dans son propre ordre, tiré de la question et du pseudo, pour qu'un joueur le retrouve après une reconnexion : dans une salle, « la troisième réponse » ou « le triangle bleu » ne désigne pas la même réponse pour tous. Sur chaque écran, formes et couleurs suivent la position, et le joueur répond d'après le texte.
-- Pendant une question, l'écran projeté consacre ses deux tiers du haut à l'énoncé, posé sur l'image, et son tiers du bas aux réponses, en 2 × 2. Les téléphones reprennent une grille 2 × 2, sans l'image.
-- L'animateur crée une partie depuis le dashboard et choisit le mode : `solo` ou `teams`. Un PIN à 6 chiffres et un QR code s'affichent sur l'écran projeté.
+- Pendant une question, l'écran public consacre ses deux tiers du haut à l'énoncé, posé sur l'image, et son tiers du bas aux réponses, en 2 × 2. Les téléphones reprennent une grille 2 × 2, sans l'image.
+- L'animateur crée une partie depuis le dashboard et choisit le mode : `solo` ou `teams`. La page de lancement (`/dashboard/live/[gameId]`) lui donne deux écrans (ADR 0016) : l'**écran public** à projeter (`/host/[gameId]`), qui n'affiche que le jeu, et la **télécommande** (`/remote`), ouverte sur son téléphone par un QR code privé, qui porte les commandes, la liste des joueurs et le nombre de réponses.
+- Un PIN à 6 chiffres et un QR code pour rejoindre s'affichent sur l'écran public.
 - Les joueurs rejoignent avec un pseudo (1 à 20 caractères, unique dans la partie sans tenir compte de la casse). On peut rejoindre jusqu'à la fin de la partie : un retardataire commence à 0 point.
 - L'animateur peut exclure un joueur : celui-ci est prévenu (`error { code: "kicked" }`) et ne peut plus répondre. Un joueur peut aussi quitter la partie de lui-même, après confirmation sur son téléphone (`leave`) : il en est retiré comme s'il était exclu, et son téléphone oublie la partie.
 - Pendant `question`, chaque joueur répond une seule fois. Une réponse compte si elle est reçue avant `deadline + GRACE_MS` (250 ms de tolérance réseau). La question se termine à ce moment-là, dès que tous les joueurs ont répondu, ou quand l'animateur passe à la suite.
@@ -82,10 +83,10 @@ Messages JSON validés par zod, union discriminée sur `type`. Taille maximale :
 **Client -> serveur**
 - Tous : `hello { protocolVersion, token?, lastSeq? }` (premier message de chaque connexion), `ping { t }`
 - Joueur : `lookup { pin }` (avant de rejoindre : récupère le mode et la liste des équipes), puis `join { nickname, team? }` dans la partie trouvée, avec `team` = `{ create: name }` ou `{ join: teamId }` en mode équipes, `answer { questionId, choiceIndex }` ou, pour une remise dans l'ordre, `order { questionId, order }`, ou, pour un nuage de mots, `word { questionId, text }`, et `leave` pour quitter la partie (traité comme un `kick` de soi-même)
-- Animateur : `start`, `next { from }` (l'étape à faire avancer : un `next` en retard, après un double-clic, ne fait pas sauter la suivante), `kick { playerId }`, `end`
+- Animateur : `start`, `next { from }` (l'étape à faire avancer : un `next` en retard, après un double-clic, ne fait pas sauter la suivante), `kick { playerId }`, `hide_word { text }` (pendant la révélation d'un nuage de mots), `end`
 
 **Serveur -> client**
-- Issus du flux d'événements, avec `seq` : `player_joined { playerId, nickname, team }` (animateur), `team_created { team }` (visiteurs, en mode équipes), `player_left`, `captain_changed { captain }` et `team_answer_locked { choiceIndex?, order?, text? }` (équipe concernée uniquement), `question_started { questionId, kind, text, choices, imageUrl?, deadline }`, `answer_count` (animateur), `question_ended { questionId, correctIndex?, correctOrder?, distribution, words?, you? }` (la bonne réponse d'un QCM, l'ordre attendu d'une remise dans l'ordre, les mots les plus donnés d'un nuage de mots), `leaderboard { top, you? }`, `game_ended { podium }`. `you`, `top` et `podium` portent sur les équipes (en solo, celles d'un membre) : une ligne de classement est `{ name, score }`.
+- Issus du flux d'événements, avec `seq` : `player_joined { playerId, nickname, team }` (animateur), `team_created { team }` (visiteurs, en mode équipes), `player_left`, `captain_changed { captain }` et `team_answer_locked { choiceIndex?, order?, text? }` (équipe concernée uniquement), `question_started { questionId, kind, text, choices, imageUrl?, deadline }`, `answer_count` (animateur), `question_ended { questionId, correctIndex?, correctOrder?, distribution, words?, you? }` (la bonne réponse d'un QCM, l'ordre attendu d'une remise dans l'ordre, les mots les plus donnés d'un nuage de mots), `word_hidden { text }` (animateur), `leaderboard { top, you? }`, `game_ended { podium }`. `you`, `top` et `podium` portent sur les équipes (en solo, celles d'un membre) : une ligne de classement est `{ name, score }`.
 - Locaux au nœud, sans `seq` : `welcome { token }` (réponse à `join`), `snapshot { seq, view }` (aussi la réponse à `lookup`, avec la vue `visitor`), `answer_received`, `pong { t, serverTime }`, `error { code }`, `reload`
 
 Si `protocolVersion` ne correspond pas, le serveur répond `reload` : le client recharge la page. Ça évite les incohérences après un déploiement.
@@ -94,6 +95,7 @@ Si `protocolVersion` ne correspond pas, le serveur répond `reload` : le client 
 
 - **Joueur** : au `join`, le nœud génère un `playerId` et un jeton HMAC (`node:crypto`) contenant `{ gameId, playerId, teamId, role: "player" }`. L'équipe étant fixée au `join`, elle peut figurer dans le jeton. Le client le garde en `sessionStorage` et le renvoie dans `hello` à chaque reconnexion.
 - **Animateur** : l'écran `/host/[gameId]` demande à l'API un jeton `role: "host"`, valable 15 minutes (`POST /api/games/:id/host-token`, authentifié par la session Better Auth et réservé au propriétaire de la partie). `realtime` vérifie seulement la signature, sans accès à la base.
+- **Télécommande** : même rôle, avec un jeton valable 12 h (`POST /api/games/:id/remote-token`, mêmes conditions), car le téléphone n'a pas de session pour en redemander un. Le QR code le porte dans le fragment de l'URL, jamais envoyé au serveur. Quiconque scanne ce code contrôle la partie : il n'apparaît pas sur l'écran public.
 - Format du jeton : `base64url(payload).base64url(HMAC-SHA256)`, signé et vérifié par `@quorum/protocol/token` (réservé à Node). Un jeton animateur expiré est redemandé à l'API à la reconnexion.
 - Secret HMAC partagé entre `api` et `realtime` via la variable d'environnement `SESSION_SECRET`.
 - Upgrade WebSocket refusé si l'en-tête `Origin` ne correspond pas à `PUBLIC_ORIGIN`.
@@ -127,7 +129,7 @@ Le chrono passe par le même chemin : pendant une question, le coordinateur ajou
 
 - L'ID d'une entrée du stream d'événements est `{seq}-0`, ce qui permet un `XRANGE` direct par numéro de séquence. Le stream est plafonné à environ 1000 entrées (`MAXLEN ~`).
 - Chaque nœud a une seule boucle `XREAD BLOCK` (200 ms) sur les streams de ses parties actives. Ce délai court permet d'intégrer une nouvelle partie sans connexion Redis supplémentaire.
-- Pas de tempête de messages : la liste des joueurs ne va qu'à l'écran animateur, et `answer_count` n'est émis qu'au `tick`, au plus toutes les 250 ms.
+- Pas de tempête de messages : la liste des joueurs ne va qu'aux écrans de l'animateur, et `answer_count` n'est émis qu'au `tick`, au plus toutes les 250 ms.
 - Le client ignore un message dont le `seq` est inférieur ou égal au dernier reçu : juste après un `snapshot`, une socket peut recevoir des événements que celui-ci contient déjà.
 
 ### Reconnexion
@@ -135,7 +137,7 @@ Le chrono passe par le même chemin : pendant une question, le coordinateur ajou
 - Côté client : reconnexion avec un délai qui double à chaque tentative (250 ms au départ, 5 s maximum), plus une part d'aléatoire.
 - `hello { token, lastSeq }` : le nœud envoie les événements à partir de `lastSeq + 1`. S'ils ne sont plus dans le stream, il envoie un `snapshot` à la place.
 - Le nœud garde pour chaque client la position du dernier événement envoyé, et seule la boucle de diffusion lui envoie des événements. Un client en retard (reconnexion, ou `snapshot` lu pendant une diffusion) est rattrapé par `XRANGE`, dans l'ordre et sans trou.
-- Pendant une reconnexion, les écrans désactivent leurs boutons. L'écran projeté redemande un jeton animateur à l'API si le sien a expiré.
+- Pendant une reconnexion, les écrans désactivent leurs boutons. L'écran public redemande un jeton animateur à l'API si le sien a expiré.
 
 ### Chrono synchronisé
 

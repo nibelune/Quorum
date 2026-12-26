@@ -30,7 +30,7 @@ Pour les autres dépendances : la dernière version stable d'une version majeure
 
 - Monorepo : pnpm workspaces + Turborepo
 - Node.js, ESM. Le TypeScript est exécuté directement par Node (type stripping) : aucun build pour les apps Node ni pour les packages (ADR 0004).
-- Front : SvelteKit + Svelte 5 (runes), `adapter-node`, rendu côté client uniquement (`ssr = false`, ADR 0011). CSS scopé de Svelte, sans framework CSS.
+- Front : SvelteKit + Svelte 5 (runes), `adapter-node`, rendu côté client uniquement (`ssr = false`, ADR 0011). CSS scopé de Svelte, sans framework CSS. Identité visuelle : ADR 0017, variables dans `apps/web/src/app.css`.
 - API HTTP : Fastify + `fastify-type-provider-zod` (ADR 0005)
 - Temps réel : `ws`, pas de Socket.IO (ADR 0001)
 - Données : Postgres + Drizzle, Redis (`ioredis`)
@@ -45,7 +45,7 @@ Pour les autres dépendances : la dernière version stable d'une version majeure
 
 ```
 apps/
-  web/        SvelteKit : /login, /dashboard (animateur : quiz, parties, statistiques), /host/[gameId] (écran projeté), /play (joueur, mobile first)
+  web/        SvelteKit : /login, /dashboard (animateur : quiz, parties, statistiques), /host/[gameId] (écran public, projeté), /remote (télécommande de l'animateur, mobile first), /play (joueur, mobile first)
   api/        Fastify : auth, quiz, images, création des parties, jetons animateur, résultats
   realtime/   serveur WebSocket en plusieurs instances : coordination des parties et diffusion ; chaos/ (make chaos)
   worker/     tâches BullMQ

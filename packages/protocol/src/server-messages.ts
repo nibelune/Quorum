@@ -121,6 +121,7 @@ export const ServerMessage = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("answer_count"), seq: Seq, count: Count }),
   z.object({ type: z.literal("question_ended"), seq: Seq, questionId: QuestionId, ...Reveal }),
+  z.object({ type: z.literal("word_hidden"), seq: Seq, text: Word }),
   z.object({ type: z.literal("leaderboard"), seq: Seq, ...Leaderboard }),
   z.object({ type: z.literal("game_ended"), seq: Seq, podium: z.array(Standing) }),
   z.object({ type: z.literal("welcome"), token: z.string() }),

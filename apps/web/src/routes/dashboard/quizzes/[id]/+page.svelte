@@ -230,26 +230,20 @@
     gap: 1rem;
   }
 
-  .title a {
-    font-weight: 600;
-    color: var(--brand);
-  }
-
   fieldset {
     display: grid;
-    gap: 1rem;
+    gap: 1.1rem;
     margin: 0;
     border: none;
-    border-radius: var(--radius);
-    padding: 1.25rem;
-    background: var(--surface);
-    box-shadow: var(--shadow);
+    border-top: 2px solid var(--ink);
+    padding: 1.1rem 0 1.5rem;
   }
 
   legend {
     float: left;
-    font-weight: 800;
-    color: var(--brand);
+    padding: 0;
+    font-size: 1.35rem;
+    font-weight: 700;
   }
 
   ol {
@@ -273,9 +267,9 @@
 
   .rank {
     width: 1.5rem;
+    font-family: var(--font-display);
     font-weight: 800;
     text-align: center;
-    color: var(--brand);
   }
 
   .correct {
@@ -291,7 +285,8 @@
     width: auto;
   }
 
-  .row {
+  .row,
+  .image {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
@@ -300,13 +295,6 @@
 
   .duration {
     width: 8rem;
-  }
-
-  .image {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 0.75rem;
   }
 
   .image img {
@@ -322,6 +310,7 @@
 
   .save {
     justify-self: start;
-    padding-inline: 2rem;
+    margin-top: 1rem;
+    padding: 0.8rem 2.2rem;
   }
 </style>

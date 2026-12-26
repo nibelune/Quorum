@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ChoiceIndex, Nickname, Order, Pin, PlayerId, QuestionId, TeamId, TeamName, Word } from "./domain.ts";
 
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 
 // En mode équipes, le joueur crée une équipe ou en rejoint une existante.
 export const TeamChoice = z.union([z.object({ create: TeamName }), z.object({ join: TeamId })]);
@@ -36,6 +36,8 @@ export const ClientMessage = z.discriminatedUnion("type", [
   // L'étape que l'animateur fait avancer : un `next` en retard (double-clic) ne fait pas sauter la suivante.
   z.object({ type: z.literal("next"), from: Step }),
   z.object({ type: z.literal("kick"), playerId: PlayerId }),
+  // Retire de l'écran public un mot déplacé, pendant la révélation d'un nuage de mots.
+  z.object({ type: z.literal("hide_word"), text: Word }),
   z.object({ type: z.literal("end") }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;

@@ -257,7 +257,7 @@ sequenceDiagram
     participant API as api
     participant PG as Postgres
     participant S3 as Bucket S3
-    participant E as Écran projeté
+    participant E as Écran public
     participant W as worker
 
     rect rgb(246, 248, 250)

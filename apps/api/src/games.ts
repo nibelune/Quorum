@@ -12,6 +12,7 @@ import type { Deps } from "./app.ts";
 
 const GAME_TTL_SECONDS = 2 * 60 * 60;
 const HOST_TOKEN_TTL_MS = 15 * 60 * 1000;
+const REMOTE_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 
 export function gameRoutes(app: FastifyInstance, { db, redis, sessionSecret }: Deps): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
@@ -37,15 +38,22 @@ export function gameRoutes(app: FastifyInstance, { db, redis, sessionSecret }: D
     return reply.code(201).send({ gameId, pin });
   });
 
-  api.post(
-    "/api/games/:id/host-token",
-    { schema: { params: z.object({ id: GameId }), response: { 200: HostToken, 404: z.null() } } },
-    async (request, reply) => {
-      const gameId = request.params.id;
-      if ((await redis.get(`game:${gameId}:owner`)) !== request.userId) return reply.code(404).send(null);
-      return { token: signToken({ role: "host", gameId, exp: Date.now() + HOST_TOKEN_TTL_MS }, sessionSecret) };
-    },
-  );
+  // Les deux jetons donnent le rôle animateur. L'écran public redemande le sien quand il expire ; la télécommande, ouverte
+  // sur un téléphone sans session, ne le peut pas : le sien couvre une longue soirée (ADR 0016).
+  for (const [name, ttl] of [
+    ["host-token", HOST_TOKEN_TTL_MS],
+    ["remote-token", REMOTE_TOKEN_TTL_MS],
+  ] as const) {
+    api.post(
+      `/api/games/:id/${name}`,
+      { schema: { params: z.object({ id: GameId }), response: { 200: HostToken, 404: z.null() } } },
+      async (request, reply) => {
+        const gameId = request.params.id;
+        if ((await redis.get(`game:${gameId}:owner`)) !== request.userId) return reply.code(404).send(null);
+        return { token: signToken({ role: "host", gameId, exp: Date.now() + ttl }, sessionSecret) };
+      },
+    );
+  }
 }
 
 // Un PIN libre est trouvé du premier coup tant que les parties en cours se comptent en milliers.

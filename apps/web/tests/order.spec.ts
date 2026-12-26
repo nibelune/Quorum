@@ -19,26 +19,26 @@ test("une remise dans l'ordre rapporte des points au seul ordre exact", async ({
     await host.getByRole("button", { name: "Enregistrer" }).click();
   });
 
-  const pin = await launchGame(host);
+  const { pin, remote, openStats } = await launchGame(browser, host);
   const [alice, bob] = await Promise.all(["Alice", "Bob"].map((nickname) => joinGame(browser, pin, nickname)));
   if (!alice || !bob) throw new Error("Il manque un joueur");
 
   await test.step("Alice range les planètes dans le bon ordre, Bob se trompe", async () => {
-    await host.getByRole("button", { name: "Lancer la partie" }).click();
+    await remote.getByRole("button", { name: "Lancer la partie" }).click();
     for (const planet of PLANETS) await alice.getByRole("button", { name: planet }).click();
     await alice.getByRole("button", { name: "Valider" }).click();
     for (const planet of ["Vénus", "Mercure", "Terre", "Mars"]) await bob.getByRole("button", { name: planet }).click();
     await bob.getByRole("button", { name: "Valider" }).click();
     await expect(alice.getByText("Bonne réponse !")).toBeVisible();
     await expect(bob.getByText("Raté…")).toBeVisible();
-    // L'écran projeté révèle l'ordre attendu, numéroté.
+    // L'écran public révèle l'ordre attendu, numéroté.
     await expect(host.getByRole("listitem")).toHaveText([/1\.\s*Mercure/, /2\.\s*Vénus/, /3\.\s*Terre/, /4\.\s*Mars/]);
   });
 
   await test.step("les statistiques comptent une bonne réponse sur deux", async () => {
-    await host.getByRole("button", { name: "Classement" }).click();
-    await host.getByRole("button", { name: "Suivant" }).click();
-    await host.getByRole("link", { name: "Voir les statistiques" }).click();
+    await remote.getByRole("button", { name: "Classement" }).click();
+    await remote.getByRole("button", { name: "Suivant" }).click();
+    await openStats();
     await expect(host.getByText("Bonnes réponses : 1 / 2")).toBeVisible();
   });
 });

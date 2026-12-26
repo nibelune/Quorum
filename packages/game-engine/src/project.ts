@@ -1,5 +1,5 @@
 import type { PlayerId, ServerMessage, Stage, TeamId } from "@quorum/protocol";
-import { captainOf, correctIndexOf, correctOrderOf, distribution, podium, pointsFor, questionAt, rankOf, shownQuestion, teamRef, top, wordsOf } from "./rules.ts";
+import { captainOf, correctIndexOf, correctOrderOf, distribution, podium, pointsFor, questionAt, rankOf, shownQuestion, shownWords, teamRef, top } from "./rules.ts";
 import type { GameEvent, GameState, Team } from "./state.ts";
 
 // Un visiteur a saisi le PIN sans avoir encore rejoint la partie : il ne suit que les équipes, pour choisir la sienne.
@@ -9,6 +9,7 @@ export function project(event: GameEvent, to: Recipient): ServerMessage | null {
   switch (event.type) {
     case "player_joined":
     case "answer_count":
+    case "word_hidden":
       return to.role === "host" ? event : null;
     case "team_created":
       return to.role === "visitor" ? event : null;
@@ -87,7 +88,7 @@ function stage(state: GameState, team?: Team): Stage {
         question: shownQuestion(question, current.startedAt),
         correctIndex: correctIndexOf(question),
         correctOrder: correctOrderOf(question),
-        words: wordsOf(question, current.answers),
+        words: shownWords(question, current),
         distribution: distribution(question, current.answers),
         you: team && { points: pointsFor(question, current.startedAt, answer), score: team.score },
       };

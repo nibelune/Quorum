@@ -19,12 +19,12 @@ test("un sondage montre la répartition des votes, sans bonne réponse ni points
     await host.getByRole("button", { name: "Enregistrer" }).click();
   });
 
-  const pin = await launchGame(host);
+  const { pin, remote, openStats } = await launchGame(browser, host);
   const [alice, bob] = await Promise.all(["Alice", "Bob"].map((nickname) => joinGame(browser, pin, nickname)));
   if (!alice || !bob) throw new Error("Il manque un joueur");
 
   await test.step("les joueurs votent, sans bonne ni mauvaise réponse", async () => {
-    await host.getByRole("button", { name: "Lancer la partie" }).click();
+    await remote.getByRole("button", { name: "Lancer la partie" }).click();
     await answer([
       [alice, "Jupiter"],
       [bob, "Jupiter"],
@@ -34,9 +34,9 @@ test("un sondage montre la répartition des votes, sans bonne réponse ni points
   });
 
   await test.step("les statistiques présentent la question comme un sondage", async () => {
-    await host.getByRole("button", { name: "Classement" }).click();
-    await host.getByRole("button", { name: "Suivant" }).click();
-    await host.getByRole("link", { name: "Voir les statistiques" }).click();
+    await remote.getByRole("button", { name: "Classement" }).click();
+    await remote.getByRole("button", { name: "Suivant" }).click();
+    await openStats();
     await expect(host.getByText("Sondage : 2 réponses")).toBeVisible();
   });
 });

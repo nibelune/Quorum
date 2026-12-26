@@ -30,6 +30,7 @@ describe("project", () => {
   test.each<GameEvent>([
     { type: "player_joined", seq: 1, playerId: alice, nickname: "Alice", team: { teamId: red, name: "Rouges" } },
     { type: "answer_count", seq: 4, count: 1 },
+    { type: "word_hidden", seq: 6, text: "noir" },
   ])("$type ne va qu'à l'animateur", (event) => {
     expect(project(event, toHost)).toBe(event);
     expect(project(event, toPlayer(alice))).toBeNull();

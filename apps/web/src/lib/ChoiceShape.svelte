@@ -1,5 +1,6 @@
 <script lang="ts">
   // Chaque choix a une forme et une couleur : on le reconnaît sans distinguer les couleurs.
+  // Sur un pupitre, déjà à la couleur du choix, `--shape` la remplace.
   interface Props {
     index: number;
     size?: string;
@@ -8,7 +9,7 @@
   let { index, size = "1.5rem" }: Props = $props();
 </script>
 
-<svg viewBox="0 0 24 24" width={size} height={size} style:color="var(--choice-{index})" aria-hidden="true">
+<svg viewBox="0 0 24 24" width={size} height={size} style:color="var(--shape, var(--choice-{index}))" aria-hidden="true">
   {#if index === 0}
     <circle cx="12" cy="12" r="9" />
   {:else if index === 1}

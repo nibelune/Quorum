@@ -56,14 +56,14 @@
 
   async function launch(quiz: QuizSummary, mode: GameMode) {
     const { gameId } = await api(CreatedGame, "/games", { method: "POST", body: { quizId: quiz.id, mode } });
-    await goto(resolve("/host/[gameId]", { gameId }));
+    await goto(resolve("/dashboard/live/[gameId]", { gameId }));
   }
 </script>
 
 <div class="title">
   <h1>Mes quiz</h1>
   <div class="actions">
-    <label class="import">
+    <label class="button import">
       Importer un quiz
       <input
         type="file"
@@ -73,7 +73,7 @@
         }}
       />
     </label>
-    <a class="new" href={resolve("/dashboard/quizzes/[id]", { id: "new" })}>Nouveau quiz</a>
+    <a class="button primary" href={resolve("/dashboard/quizzes/[id]", { id: "new" })}>Nouveau quiz</a>
   </div>
 </div>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -97,7 +97,7 @@
           <div class="actions">
             <button class="primary" onclick={() => launch(quiz, "solo")}>Lancer</button>
             <button onclick={() => launch(quiz, "teams")}>Lancer en équipes</button>
-            <a href={resolve("/dashboard/quizzes/[id]", { id: quiz.id })}>Modifier</a>
+            <a class="button" href={resolve("/dashboard/quizzes/[id]", { id: quiz.id })}>Modifier</a>
             <button onclick={() => duplicate(quiz)}>Dupliquer</button>
             <button onclick={() => exportQuiz(quiz)}>Exporter</button>
             <button class="danger" onclick={() => remove(quiz)}>Supprimer</button>
@@ -117,43 +117,33 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
+    margin-bottom: 1.5rem;
   }
 
-  a.new {
-    border-radius: var(--radius);
-    padding: 0.6rem 1.1rem;
-    font-weight: 600;
-    background: var(--brand);
-    color: var(--brand-ink);
-    text-decoration: none;
+  h1 {
+    margin: 0;
   }
 
   ul {
-    display: grid;
-    gap: 1rem;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
 
   li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    border-radius: var(--radius);
-    padding: 1rem 1.25rem;
-    background: var(--surface);
-    box-shadow: var(--shadow);
+    display: grid;
+    gap: 0.9rem;
+    border-top: 2px solid var(--ink);
+    padding: 1.1rem 0 1.6rem;
   }
 
   h2 {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.35rem;
   }
 
   li p {
-    margin: 0.25rem 0 0;
+    margin: 0.2rem 0 0;
     color: var(--ink-muted);
   }
 
@@ -161,22 +151,17 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.6rem;
   }
 
   /* Le champ fichier reste accessible au clavier, sous l'apparence d'un bouton. */
   .import {
     position: relative;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 0.6rem 1.1rem;
-    font-weight: 600;
-    background: var(--surface);
-    cursor: pointer;
   }
 
   .import:focus-within {
-    outline: 2px solid var(--brand);
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
   }
 
   .import input {
@@ -184,11 +169,6 @@
     width: 1px;
     height: 1px;
     opacity: 0;
-  }
-
-  .actions a {
-    font-weight: 600;
-    color: var(--brand);
   }
 
   .empty {

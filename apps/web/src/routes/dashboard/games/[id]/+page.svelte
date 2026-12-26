@@ -26,7 +26,7 @@
   const share = (part: number, total: number) => (total === 0 ? 0 : Math.round((part / total) * 100));
 </script>
 
-<a class="back" href={resolve("/dashboard/games")}>Toutes mes parties</a>
+<a href={resolve("/dashboard/games")}>Toutes mes parties</a>
 
 {#await results}
   <p>Chargement des résultats…</p>
@@ -37,7 +37,7 @@
 
   <section>
     <h2>Classement</h2>
-    <table>
+    <div class="table"><table>
       <thead>
         <tr>
           <th scope="col">Rang</th>
@@ -60,7 +60,7 @@
           </tr>
         {/each}
       </tbody>
-    </table>
+    </table></div>
   </section>
 
   <section>
@@ -91,7 +91,7 @@
             {/each}
           </ol>
         {:else}
-        <!-- Formes et couleurs : celles de l'écran projeté, dans l'ordre où les choix y étaient. -->
+        <!-- Formes et couleurs : celles de l'écran public, dans l'ordre où les choix y étaient. -->
         <ul class="choices">
           {#each question.choices as choice, index (index)}
             {@const count = question.distribution[index] ?? 0}
@@ -112,11 +112,6 @@
 {/await}
 
 <style>
-  .back {
-    font-weight: 600;
-    color: var(--brand);
-  }
-
   .meta {
     color: var(--ink-muted);
   }
@@ -125,13 +120,19 @@
     margin-top: 2rem;
   }
 
+  /* Sur un téléphone, le tableau défile dans sa boîte. */
+  .table {
+    overflow-x: auto;
+  }
+
   table {
     width: 100%;
     border-collapse: collapse;
-    border-radius: var(--radius);
-    overflow: hidden;
-    background: var(--surface);
-    box-shadow: var(--shadow);
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead {
+    border-bottom: 2px solid var(--ink);
   }
 
   th,
@@ -146,15 +147,13 @@
   }
 
   article {
-    margin-bottom: 1rem;
-    border-radius: var(--radius);
-    padding: 1rem 1.25rem;
-    background: var(--surface);
-    box-shadow: var(--shadow);
+    border-top: 2px solid var(--ink);
+    padding: 1rem 0 1.75rem;
   }
 
   h3 {
     margin: 0;
+    font-size: 1.2rem;
   }
 
   .choices {
@@ -208,7 +207,7 @@
     gap: 0.5rem;
     border-radius: 999px;
     padding: 0.3rem 0.9rem;
-    background: var(--background);
+    background: var(--surface);
   }
 
   .count {

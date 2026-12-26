@@ -107,7 +107,7 @@
   const ordinal = (rank: number, feminine: boolean) => (rank === 1 ? (feminine ? "1re" : "1er") : `${String(rank)}e`);
 </script>
 
-<main>
+<main class="on-air">
   {#if game?.status === "kicked"}
     <p class="screen">{errorMessage("kicked")}</p>
   {:else if view}
@@ -118,7 +118,7 @@
     <header>
       <p class="me">
         <strong>{view.nickname}</strong>
-        {#if teams}· {view.team.name}{#if captain} (capitaine){/if}{/if}
+        {#if teams}· {view.team.name}{#if captain}&nbsp;(capitaine){/if}{/if}
       </p>
       {#if stage.phase === "question"}<Countdown deadline={stage.question.deadline} offset={game?.clockOffset ?? 0} />{/if}
     </header>
@@ -148,7 +148,7 @@
           <ul class="answers">
             {#each choices as { index, text }, position (index)}
               {@const picked = stage.teamAnswer === index}
-              <li style:--color="var(--choice-{position})" class={{ picked, faded: stage.teamAnswer !== undefined && !picked }}>
+              <li style:--color="var(--choice-{position})" class={["lectern", { picked, off: stage.teamAnswer !== undefined && !picked }]}>
                 <ChoiceShape index={position} size="2.5rem" />
                 <span>{text}</span>
                 {#if picked}<strong class="pick">Choix de l'équipe</strong>{/if}
@@ -184,6 +184,7 @@
           {#each choices as { index, text }, position (index)}
             {@const placed = ranked.indexOf(index)}
             <button
+              class={["lectern", { off: placed >= 0 }]}
               style:--color="var(--choice-{position})"
               disabled={game?.status !== "open" || placed >= 0}
               onclick={() => {
@@ -215,6 +216,7 @@
         <div class="answers">
           {#each choices as { index, text }, position (index)}
             <button
+              class="lectern"
               style:--color="var(--choice-{position})"
               disabled={game?.status !== "open"}
               onclick={() => {
@@ -329,7 +331,6 @@
   .quit button {
     border-color: transparent;
     background: transparent;
-    color: inherit;
     text-decoration: underline;
   }
 
@@ -355,22 +356,30 @@
   }
 
   .screen {
-    margin: 20vh 0 0;
-    font-size: 1.5rem;
+    margin: 18vh 0 0;
+    font-size: 1.6rem;
     font-weight: 700;
+    line-height: 1.3;
     text-align: center;
+    text-wrap: balance;
   }
 
   .good {
-    color: var(--success);
+    font-family: var(--font-display);
+    font-weight: 800;
+    color: var(--ampoule);
   }
 
   .good strong {
-    font-size: 2.5rem;
+    font-size: 4.5rem;
+    font-weight: 900;
+    line-height: 1.2;
   }
 
   .bad {
-    color: var(--danger);
+    font-family: var(--font-display);
+    font-weight: 800;
+    color: var(--ink-muted);
   }
 
   .score {
@@ -380,8 +389,9 @@
 
   .text {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.25rem;
     font-weight: 700;
+    line-height: 1.3;
   }
 
   /* 2 colonnes, sur toute la hauteur restante. */
@@ -396,38 +406,22 @@
     list-style: none;
   }
 
-  .answers button,
-  .answers li {
+  .answers .lectern {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 0.75rem;
     overflow: hidden;
-    border: none;
-    border-top: 0.6rem solid var(--color);
-    padding: 1rem 0.75rem;
-    font-size: 1.05rem;
+    padding: 1rem 0.75rem 1.5rem;
+    font-size: 1.1rem;
+    line-height: 1.25;
     text-align: center;
-    box-shadow: var(--shadow);
   }
 
-  .answers button:active {
-    transform: scale(0.98);
-  }
-
-  .answers li {
-    border-radius: var(--radius);
-    background: var(--surface);
-    transition: opacity 0.3s;
-  }
-
-  .answers li.picked {
-    outline: 3px solid var(--brand);
-  }
-
-  .answers li.faded {
-    opacity: 0.45;
+  .answers .picked {
+    outline: 3px solid var(--projecteur);
+    outline-offset: 2px;
   }
 
   .pick {
@@ -435,8 +429,10 @@
   }
 
   .placed {
-    font-size: 2rem;
-    color: var(--brand);
+    font-family: var(--font-display);
+    font-size: 2.2rem;
+    line-height: 1;
+    color: var(--ampoule);
   }
 
   .order-actions {
@@ -468,7 +464,6 @@
     padding: 1rem;
     font-size: 1.1rem;
     background: var(--surface);
-    box-shadow: var(--shadow);
   }
 
   .teams {
@@ -479,7 +474,6 @@
 
   .teams h1 {
     margin: 0;
-    color: var(--brand);
   }
 
   .teams ul {
@@ -508,7 +502,7 @@
 
   form h1 {
     margin: 0;
-    color: var(--brand);
+    font-size: 2.2rem;
   }
 
   form input {
@@ -527,14 +521,5 @@
   .again {
     align-self: center;
     padding: 0.9rem 2rem;
-  }
-
-  .banner {
-    position: fixed;
-    inset: 0 0 auto;
-    margin: 0;
-    padding: 0.5rem;
-    text-align: center;
-    background: var(--accent);
   }
 </style>

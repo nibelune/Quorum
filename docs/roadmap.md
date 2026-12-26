@@ -33,6 +33,7 @@ L'architecture cible est en place dès le départ (Redis, streams, `commit`), av
 - [x] Statistiques après la partie (par question, par joueur)
 - [x] Bibliothèque de quiz : duplication, export et import (JSON)
 - [x] Nouveaux types de questions (ADR 0015) : sondage, remise dans l'ordre, nuage de mots
+- [x] Écran public et télécommande de l'animateur sur téléphone (ADR 0016)
 
 ## Phase 4 : SaaS et vitrine
 

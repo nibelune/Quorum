@@ -42,7 +42,8 @@ export const GameState = z.object({
   current: z.discriminatedUnion("phase", [
     z.object({ phase: z.literal("lobby") }),
     z.object({ phase: z.literal("question"), ...RoundFields, lastAnswerCount: Count }),
-    z.object({ phase: z.literal("reveal"), ...RoundFields }),
+    // `hiddenWords` : les mots d'un nuage que l'animateur a masqués. Absent de l'état des parties antérieures à ce champ.
+    z.object({ phase: z.literal("reveal"), ...RoundFields, hiddenWords: z.array(Word).default([]) }),
     z.object({ phase: z.literal("leaderboard"), index: Count }),
     z.object({ phase: z.literal("ended") }),
   ]),
@@ -73,6 +74,7 @@ export const Command = z.discriminatedUnion("type", [
   z.object({ type: z.literal("kick"), at: Timestamp, playerId: PlayerId }),
   z.object({ type: z.literal("start"), at: Timestamp }),
   z.object({ type: z.literal("next"), at: Timestamp, from: Step }),
+  z.object({ type: z.literal("hide_word"), at: Timestamp, text: Word }),
   z.object({ type: z.literal("end"), at: Timestamp }),
   z.object({ type: z.literal("tick"), at: Timestamp }),
 ]);
@@ -104,6 +106,7 @@ export const GameEvent = z.discriminatedUnion("type", [
       z.object({ points: Score, score: Score, ...Given, responseMs: Count.optional() }),
     ),
   }),
+  z.object({ type: z.literal("word_hidden"), seq: Seq, text: Word }),
   z.object({
     type: z.literal("leaderboard"),
     seq: Seq,

@@ -85,7 +85,7 @@ flowchart TD
     type -- "join, si visiteur" --> xadd["XADD dans<br/>game:{id}:commands"]
     type -- "answer, order, word,<br/>si joueur" --> xaddack["XADD, puis<br/>answer_received"]
     type -- "leave, si joueur" --> xaddkick["XADD d'un kick<br/>de soi-même"]
-    type -- "start, next, kick, end,<br/>si animateur" --> xadd
+    type -- "start, next, kick, hide_word,<br/>end, si animateur" --> xadd
     type -- "rôle incorrect" --> forbidden["error forbidden"]
 ```
 
@@ -107,7 +107,7 @@ flowchart TD
     type -- answer_received --> ack["oublie la réponse en attente<br/>bouton désactivé"]
     type -- error --> code{"code"}
     code -- already_answered --> deja["traité comme une<br/>réponse enregistrée"]
-    code -- "invalid_token,<br/>écran projeté" --> refresh["redemande un jeton à l'API,<br/>puis ferme pour se reconnecter"]
+    code -- "invalid_token,<br/>écran public" --> refresh["redemande un jeton à l'API,<br/>puis ferme pour se reconnecter"]
     code -- kicked --> kicked["statut kicked,<br/>plus de reconnexion"]
     code -- autre --> affiche["message d'erreur à l'écran"]
     type -- "événement avec seq" --> seq{"seq ≤ dernier reçu ?"}
@@ -128,7 +128,7 @@ sequenceDiagram
     participant R as Redis
     participant C as Coordinateur
     participant H as Nœud de l'écran
-    participant E as Écran projeté
+    participant E as Écran public
 
     rect rgb(246, 248, 250)
         J->>A: ouverture de /ws, via Caddy
@@ -185,7 +185,7 @@ sequenceDiagram
     participant C as Coordinateur
     participant B as Nœud B
     participant Eq as Coéquipier
-    participant E as Écran projeté
+    participant E as Écran public
 
     rect rgb(246, 248, 250)
         Cap->>A: answer { questionId, choiceIndex }
@@ -227,7 +227,7 @@ Le chrono ne tourne que chez le coordinateur, et seulement pendant une question.
 %%{init: {"theme": "base", "themeVariables": {"background": "#ffffff", "primaryColor": "#ddf4ff", "primaryTextColor": "#1f2328", "primaryBorderColor": "#0550ae", "secondaryColor": "#f6f8fa", "tertiaryColor": "#ffffff", "lineColor": "#6e7781", "textColor": "#6e7781", "classText": "#1f2328", "nodeTextColor": "#1f2328", "edgeLabelBackground": "#f6f8fa", "clusterBkg": "#f6f8fa", "clusterBorder": "#8c959f", "titleColor": "#1f2328", "actorLineColor": "#6e7781", "signalColor": "#6e7781", "signalTextColor": "#1f2328", "labelBoxBkgColor": "#ddf4ff", "labelBoxBorderColor": "#6e7781", "labelTextColor": "#1f2328", "loopTextColor": "#1f2328", "noteBkgColor": "#fff8c5", "noteBorderColor": "#d4a72c", "noteTextColor": "#1f2328", "sequenceNumberColor": "#ffffff", "transitionColor": "#6e7781", "transitionLabelColor": "#1f2328", "specialStateColor": "#6e7781", "attributeBackgroundColorOdd": "#ffffff", "attributeBackgroundColorEven": "#f6f8fa"}}}%%
 sequenceDiagram
     autonumber
-    participant E as Écran projeté
+    participant E as Écran public
     participant N as Nœuds diffuseurs
     participant R as Redis
     participant C as Coordinateur
@@ -265,9 +265,9 @@ sequenceDiagram
 
 Score d'une bonne réponse : `round(1000 × (1 − tempsDeRéponse / durée / 2))`, entre 500 et 1000. Le temps de réponse est `at − startedAt`, mesuré à la réception par le nœud.
 
-## Créer une partie et ouvrir l'écran projeté
+## Créer une partie et ouvrir l'écran public
 
-L'API crée la partie dans Postgres et dans Redis, puis délivre un jeton animateur de 15 minutes. `realtime` vérifie seulement sa signature, sans accès à la base.
+L'API crée la partie dans Postgres et dans Redis, puis délivre deux jetons animateur : 12 h pour la télécommande, 15 minutes pour l'écran public (ADR 0016). `realtime` vérifie seulement sa signature, sans accès à la base.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"background": "#ffffff", "primaryColor": "#ddf4ff", "primaryTextColor": "#1f2328", "primaryBorderColor": "#0550ae", "secondaryColor": "#f6f8fa", "tertiaryColor": "#ffffff", "lineColor": "#6e7781", "textColor": "#6e7781", "classText": "#1f2328", "nodeTextColor": "#1f2328", "edgeLabelBackground": "#f6f8fa", "clusterBkg": "#f6f8fa", "clusterBorder": "#8c959f", "titleColor": "#1f2328", "actorLineColor": "#6e7781", "signalColor": "#6e7781", "signalTextColor": "#1f2328", "labelBoxBkgColor": "#ddf4ff", "labelBoxBorderColor": "#6e7781", "labelTextColor": "#1f2328", "loopTextColor": "#1f2328", "noteBkgColor": "#fff8c5", "noteBorderColor": "#d4a72c", "noteTextColor": "#1f2328", "sequenceNumberColor": "#ffffff", "transitionColor": "#6e7781", "transitionLabelColor": "#1f2328", "specialStateColor": "#6e7781", "attributeBackgroundColorOdd": "#ffffff", "attributeBackgroundColorEven": "#f6f8fa"}}}%%
@@ -292,7 +292,11 @@ sequenceDiagram
         API->>PG: INSERT games (questions telles qu'elles seront jouées)
         API->>R: MULTI : SET game:{id}:state et game:{id}:owner, EX 7200
         API-->>D: 201 { gameId, pin }
-        D->>D: navigation vers /host/{gameId}
+        D->>D: navigation vers /dashboard/live/{gameId}
+        D->>API: POST /api/games/{id}/remote-token
+        API-->>D: { token } (role host, exp dans 12 h)
+        Note over D: Affiche le QR code privé vers /remote#token,<br/>que l'animateur scanne avec son téléphone
+        An->>D: ouvre l'écran public, /host/{gameId}
         D->>API: POST /api/games/{id}/host-token
         API->>R: GET game:{id}:owner = userId ?
         API-->>D: { token } (role host, exp dans 15 min)
@@ -326,6 +330,7 @@ flowchart LR
 | `question_started` | oui | oui | — |
 | `answer_count` | oui | — | — |
 | `question_ended` | sans `results` | sans `results`, avec `you` (son équipe) | — |
+| `word_hidden` | oui | — | — |
 | `leaderboard` | sans `ranks` | sans `ranks`, avec `you` (rang de son équipe) | — |
 | `game_ended` | oui | oui | — |
 

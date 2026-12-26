@@ -54,9 +54,19 @@ export async function createQuiz(host: Page): Promise<void> {
   await expect(host.getByRole("heading", { name: "Géographie" })).toBeVisible();
 }
 
-export async function launchGame(host: Page, button: "Lancer" | "Lancer en équipes" = "Lancer"): Promise<string> {
+// La page `host` devient l'écran public. La télécommande s'ouvre dans un autre navigateur, sans session : le téléphone de l'animateur.
+export async function launchGame(browser: Browser, host: Page, button: "Lancer" | "Lancer en équipes" = "Lancer") {
   await host.getByRole("button", { name: button, exact: true }).click();
-  return (await host.getByText(/^\d{6}$/).textContent()) ?? "";
+  const linkTo = async (name: string) => (await host.getByRole("link", { name }).getAttribute("href")) ?? "";
+  const remote = await newPage(browser);
+  await remote.setViewportSize({ width: 390, height: 844 });
+  await remote.goto(await linkTo("Piloter depuis cet ordinateur"));
+  await expect(remote.getByRole("heading", { name: "Salle d'attente" })).toBeVisible();
+  const screen = await linkTo("Ouvrir l'écran public");
+  await host.goto(screen);
+  const pin = (await host.getByText(/^\d{6}$/).textContent()) ?? "";
+  const openStats = () => host.goto(screen.replace("/host/", "/dashboard/games/"));
+  return { pin, remote, openStats };
 }
 
 export async function enterPin(browser: Browser, pin: string, nickname: string): Promise<Page> {

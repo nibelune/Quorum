@@ -14,12 +14,12 @@ test("un nuage de mots regroupe les réponses, et l'animateur peut en masquer un
     await host.getByRole("button", { name: "Enregistrer" }).click();
   });
 
-  const pin = await launchGame(host);
+  const { pin, remote, openStats } = await launchGame(browser, host);
   const [alice, bob, chloe] = await Promise.all(["Alice", "Bob", "Chloé"].map((nickname) => joinGame(browser, pin, nickname)));
   if (!alice || !bob || !chloe) throw new Error("Il manque un joueur");
 
   await test.step("les mots identiques, à la casse près, se regroupent", async () => {
-    await host.getByRole("button", { name: "Lancer la partie" }).click();
+    await remote.getByRole("button", { name: "Lancer la partie" }).click();
     for (const [player, word] of [
       [alice, "Immense"],
       [bob, "  immense"],
@@ -29,18 +29,21 @@ test("un nuage de mots regroupe les réponses, et l'animateur peut en masquer un
       await player.getByRole("button", { name: "Envoyer" }).click();
     }
     await expect(alice.getByText("Merci pour ta réponse !")).toBeVisible();
-    await expect(host.getByRole("button", { name: /^Masquer/ })).toHaveCount(2);
+    await expect(remote.getByRole("button", { name: /^Masquer/ })).toHaveCount(2);
   });
 
-  await test.step("l'animateur masque un mot de l'écran projeté", async () => {
-    await host.getByRole("button", { name: "Masquer « froid »" }).click();
-    await expect(host.getByRole("button", { name: /^Masquer/ })).toHaveText(["immense"]);
+  await test.step("l'animateur masque un mot de l'écran public, depuis son téléphone", async () => {
+    await remote.getByRole("button", { name: "Masquer « froid »" }).click();
+    await expect(host.getByRole("listitem")).toHaveText(["immense"]);
+    // Le mot reste masqué quand l'écran public est rechargé.
+    await host.reload();
+    await expect(host.getByRole("listitem")).toHaveText(["immense"]);
   });
 
   await test.step("les statistiques listent les mots", async () => {
-    await host.getByRole("button", { name: "Classement" }).click();
-    await host.getByRole("button", { name: "Suivant" }).click();
-    await host.getByRole("link", { name: "Voir les statistiques" }).click();
+    await remote.getByRole("button", { name: "Classement" }).click();
+    await remote.getByRole("button", { name: "Suivant" }).click();
+    await openStats();
     await expect(host.getByText("Nuage de mots : 3 réponses")).toBeVisible();
     await expect(host.getByRole("listitem").filter({ hasText: "immense" })).toContainText("2");
   });

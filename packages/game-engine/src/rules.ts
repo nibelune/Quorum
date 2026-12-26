@@ -98,6 +98,11 @@ export function wordsOf(question: Question, answers: Answer[]): { text: string; 
     .slice(0, MAX_WORDS);
 }
 
+// Le nuage affiché à la révélation, sans les mots que l'animateur a masqués.
+export function shownWords(question: Question, { answers, hiddenWords }: { answers: Answer[]; hiddenWords: string[] }) {
+  return wordsOf(question, answers)?.filter(({ text }) => !hiddenWords.includes(text));
+}
+
 // Une équipe telle qu'elle est annoncée, sans son score.
 export function teamRef({ teamId, name }: Team) {
   return { teamId, name };

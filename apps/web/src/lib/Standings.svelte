@@ -22,7 +22,6 @@
 <style>
   ol {
     display: grid;
-    gap: 0.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -31,30 +30,35 @@
   li {
     display: grid;
     grid-template-columns: 2.5em 1fr auto;
-    align-items: center;
-    border-radius: var(--radius);
-    padding: 0.6em 1em;
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: var(--shadow);
-  }
-
-  li:first-child {
-    background: var(--accent);
+    align-items: baseline;
+    border-bottom: 1px solid var(--line);
+    padding: 0.45em 0.75em;
   }
 
   .highlight {
-    outline: 3px solid var(--brand);
+    border-radius: var(--radius);
+    background: var(--surface);
   }
 
   .rank,
   .score {
+    font-family: var(--font-display);
     font-weight: 800;
     font-variant-numeric: tabular-nums;
   }
 
+  .rank {
+    color: var(--ink-muted);
+  }
+
+  li:first-child .rank,
+  li:first-child .score {
+    color: var(--brand);
+  }
+
   .name {
     overflow: hidden;
+    font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

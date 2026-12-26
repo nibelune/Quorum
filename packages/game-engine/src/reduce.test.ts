@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { snapshot } from "./project.ts";
 import { reduce } from "./reduce.ts";
 import { GRACE_MS } from "./rules.ts";
 import type { Command } from "./state.ts";
@@ -429,5 +430,25 @@ describe("nuage de mots", () => {
   test("refuse un mot en réponse à un QCM", () => {
     const written: Command = { type: "word", at: T0, playerId: alice, questionId: capital.id, text: "Canberra" };
     expect(reduce(play(join(alice, "Alice"), host("start")).state, written)).toMatchObject({ error: "invalid_message" });
+  });
+
+  describe("mot masqué par l'animateur", () => {
+    const revealed = [...started, word(alice, "Immense"), word(bob, "Noir"), word(carol, "Noir")];
+    const hide = (text: string): Command => ({ type: "hide_word", at: T0, text });
+
+    test("est annoncé et disparaît de la vue de l'animateur", () => {
+      const { state, events } = playWordCloud(...revealed, hide("noir"));
+      expect(events.at(-1)).toMatchObject({ type: "word_hidden", text: "noir" });
+      expect(snapshot(state, { role: "host" })).toMatchObject({ view: { stage: { words: [{ text: "immense", count: 1 }] } } });
+    });
+
+    test.each([
+      ["déjà masqué", [...revealed, hide("noir")], "noir"],
+      ["que personne n'a donné", revealed, "bleu"],
+      ["après la révélation", [...revealed, next("reveal")], "noir"],
+    ])("est ignoré s'il est masqué %s", (_, commands, text) => {
+      const { state } = playWordCloud(...commands);
+      expect(reduce(state, hide(text))).toEqual({ ok: true, state, events: [] });
+    });
   });
 });

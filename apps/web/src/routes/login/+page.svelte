@@ -26,6 +26,7 @@
 </script>
 
 <main>
+  <a class="logo" href={resolve("/")}>Quorum</a>
   <h1>{mode === "sign-in" ? "Connexion" : "Créer un compte"}</h1>
   <form onsubmit={submit}>
     {#if mode === "sign-up"}
@@ -53,29 +54,33 @@
 <style>
   main {
     display: grid;
-    gap: 1rem;
+    gap: 1.25rem;
     max-width: 24rem;
-    margin: 10vh auto;
-    padding: 2rem;
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow);
+    margin: 0 auto;
+    padding: 12vh 1.5rem 2rem;
+  }
+
+  .logo {
+    margin-bottom: 1.5rem;
   }
 
   h1 {
     margin: 0;
-    color: var(--brand);
   }
 
   form {
     display: grid;
-    gap: 1rem;
+    gap: 1.1rem;
+  }
+
+  .primary {
+    margin-top: 0.5rem;
+    padding-block: 0.8rem;
   }
 
   .switch {
     border: none;
     background: none;
-    color: var(--brand);
     text-decoration: underline;
   }
 </style>

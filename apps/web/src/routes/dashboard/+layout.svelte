@@ -15,7 +15,7 @@
   }
 </script>
 
-<header>
+<header class="on-air">
   <a class="logo" href={resolve("/dashboard")}>Quorum</a>
   <nav>
     <a href={resolve("/dashboard")}>Mes quiz</a>
@@ -30,35 +30,39 @@
 <style>
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1.5rem;
-    padding: 1rem clamp(1rem, 4vw, 3rem);
-    background: var(--brand);
+    gap: 0.75rem 1.75rem;
+    padding: 0.9rem clamp(1rem, 4vw, 3rem);
+    background: var(--background);
+    color: var(--ink);
   }
 
   header a {
-    font-weight: 600;
-    color: var(--brand-ink);
     text-decoration: none;
   }
 
   header .logo {
-    font-size: 1.4rem;
-    font-weight: 800;
+    color: var(--ampoule);
   }
 
   nav {
     display: flex;
-    gap: 1rem;
+    gap: 1.25rem;
+  }
+
+  nav a:hover {
+    text-decoration: underline;
   }
 
   header button {
     margin-left: auto;
+    background: transparent;
   }
 
   main {
-    max-width: 56rem;
+    max-width: 60rem;
     margin: 0 auto;
-    padding: 2rem clamp(1rem, 4vw, 3rem);
+    padding: 2.5rem clamp(1rem, 4vw, 3rem) 4rem;
   }
 </style>

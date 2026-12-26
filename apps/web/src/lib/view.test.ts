@@ -83,6 +83,15 @@ describe("animateur", () => {
     expect(stageOf(started)).toEqual({ phase: "question", question, answerCount: 0 });
     expect(stageOf(reduceView(started, { type: "answer_count", seq: 3, count: 4 }))).toMatchObject({ answerCount: 4 });
   });
+
+  test("ne voit plus un mot masqué", () => {
+    const words = [
+      { text: "immense", count: 2 },
+      { text: "froid", count: 1 },
+    ];
+    const revealed = at({ ...host, stage: { phase: "reveal", question, distribution: [], words } });
+    expect(stageOf(reduceView(revealed, { type: "word_hidden", seq: 2, text: "froid" }))).toMatchObject({ words: [words[0]] });
+  });
 });
 
 describe("joueur", () => {
